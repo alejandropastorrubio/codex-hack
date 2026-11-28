@@ -113,7 +113,7 @@ def test_thai_briefing():
 
 
 def test_bilingual_briefing_has_both_fallbacks():
-    text = briefing_instructions(_incident(), "fire", lang="both")
+    text = briefing_instructions(_incident(), "rescue", lang="both")
     assert language.NO_INFO_EN in text and language.NO_INFO_TH in text
 
 
