@@ -9,6 +9,16 @@ TSIN x OpenAI Codex Hackathon, 28 Nov 2026, track **Smart Cities and Global Conn
 - Use of Codex is 20% of the score. After any notable Codex-driven task, add a line to [docs/codex-usage.md](docs/codex-usage.md).
 - Users, data and examples are Thai. One working demo flow beats breadth.
 
+## Product: FloodLink
+
+We are building **FloodLink**: phone calls from citizens during a flood become one consolidated incident on a live map, a command operator is briefed and approves a response, and the agent calls a water-rescue unit that confirms an ETA. Team of 4 humans, several agents.
+
+Read [docs/floodlink-context.md](docs/floodlink-context.md) before proposing or building anything: product thesis, demo script (stages 0–5), architecture, data model, safety rules and non-goals.
+
+- Hard rules from that doc: simulation only, consenting test contacts only, never call emergency numbers or real responders, no outbound call without a recorded human approval, never invent a unit, an ETA or a "rescued" status.
+- The doc proposes a TypeScript stack, but it also says to reuse what the repo already has. The stack in **Project** below (Python 3.12, uv) wins unless the team agrees otherwise. If a change needs a different stack, say so in its proposal.
+- If a decision in the doc changes, update the doc in the same commit.
+
 ## Spec-driven workflow (OpenSpec)
 
 This repo uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) (CLI pinned to 2.0.0: `npm i -g @fission-ai/openspec@2.0.0`).
