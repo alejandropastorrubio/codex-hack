@@ -9,7 +9,7 @@ Group 1 comes first. After it, groups 2 to 4 (server) and group 5 (pages) can go
 
 ## 2. Incident state and events
 
-- [ ] 2.1 Create `src/codex_hack/incidents.py` with the Incident, Report and Assignment model and a store, as in design decision 2. The store supports: create, link a report (merge details), append transcript lines, add an assignment, claim, record a decision, mark a report disconnected, and JSON snapshot. Each change calls a publish hook. Verify with `tests/test_incidents.py`:
+- [x] 2.1 Create `src/codex_hack/incidents.py` with the Incident, Report and Assignment model and a store, as in design decision 2. The store supports: create, link a report (merge details), append transcript lines, add an assignment, claim, record a decision, mark a report disconnected, and JSON snapshot. Each change calls a publish hook. Verify with `tests/test_incidents.py`:
   - a linked report merges details and adds no assignment;
   - a claim succeeds only from ringing;
   - decision fields are stored;
