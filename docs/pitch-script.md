@@ -13,54 +13,65 @@ Every claim here can be checked in the repo. Things we must not claim are listed
 
 ---
 
-## 1. The spoken script (3:00)
+## 1. The spoken script (3:00), two speakers
 
-**Roles:**
-- **Presenter (P)** speaks and drives the deck.
-- **Ale** and **Bernardo** call from the laptop (`/`).
+**Speakers:**
+- **Bernardo** says why it matters: the hook, the problem, the solution and the close.
+- **Speaker 2** says what it is and how it's built: the demo narration, the architecture and Codex.
+
+**Demo roles** (the pages are preset to these names, and the agents will say them):
+- **Ale** and **Bernardo** call from the laptop (`/`). Bernardo makes the second call during the demo.
 - **Roberto** is police (`/police`) and **Alonso** is the rescue center (`/rescue`), each on a phone with earphones.
-- The dashboard is on the projector.
 
-The pages are preset to these names, so the agents will say them.
+About 280 spoken words plus a 70 s live demo. Every number has a source in the table below. **Bold** = stress it.
 
-About 255 spoken words (roughly 150 a minute), plus 78 s of live calls. Bold words are the ones to land.
+### 0:00 · Bernardo · Hook: Hat Yai
 
-### 0:00–0:18 · Hook (slide 1: logo)
+> A year ago, **Hat Yai went under water**. More than **160 people died** across the south. At the height of the flood, about **77,000 people** asked the authorities for help on social media. **Only 16,000 were evacuated.** One mother, bitten by a snake, **waited 32 hours** for rescue.
 
-> **P:** A year ago, Hat Yai flooded, and Thailand ran a flood hotline to coordinate rescue teams and hospitals. Now picture **Asok junction**, Bangkok, in the monsoon. **Twenty people call about the same street.** Each has part of the story. One saw an elderly woman stuck in her car.
+### 0:18 · Bernardo · Bangkok, and the problem
 
-### 0:18–0:35 · Problem and users (slide 2)
+> Two months ago it was **Bangkok**: around **700,000 people** affected, and calls to the **1669** emergency line more than doubled, to **over 7,200 a day**. People do call. The problem is that **twenty people call about the same street**, each with half the story, and the one detail that matters, **someone is trapped**, gets lost.
 
-> **P:** Call-takers ask the same questions again and again, and the detail that matters, **someone is trapped**, gets lost. We built this for the **resident** reporting by voice, the **command-centre officer** merging the calls, and the **police and rescue responders** in the field.
+### 0:39 · Bernardo · The solution
 
-### 0:35–0:47 · Solution (slide 3)
+> So we built **naga**, named after the river guardian of Thai legend. An AI call-taker answers every caller, **links calls about the same flood into one incident**, and **briefs police and rescue by voice**, on their own phones. People make every decision. Let us show you.
 
-> **P:** This is **naga**, the river guardian of Thai legend. It answers every call, **links calls about the same flood into one incident**, and **briefs each responder by voice**. People decide. The AI collects, links and briefs.
+### 0:55 · Speaker 2 · Live demo (70 s, dashboard on the projector)
 
-### 0:47–2:05 · Live demo (dashboard on the projector)
+| On stage | Speaker 2, in the gap |
+|---|---|
+| **Ale** calls: "Asok junction is flooded, knee-high, cars stalling. Nobody's hurt." The agent says police is being alerted. | "One incident. Every new incident goes to police first." |
+| **Roberto** is briefed, then says: "This needs a boat. Pass it to the rescue center." | "The handover is recorded: who, why and when." |
+| **Alonso** hears "Roberto from police passed this to you", and says: "Accept. Five minutes." | "The first caller, still on the line, just heard that." |
+| **Bernardo** calls: "The water's rising at Asok, an elderly woman is stuck in her car." Agent: "Are you calling about the flood at Asok junction?" "Yes." It says the rescue center is on the way and the minutes left. | "Linked. Nobody was rung twice, and the trapped woman is on the same incident." |
 
-Plan A is live. Plan B is the backup video (see section 5). The presenter talks only in the gaps.
+Running long? Roberto skips any questions and hands over at once. If a call stalls, play the backup video and keep talking.
 
-| Time | Who | What happens | Presenter line (in the gap) |
-|---|---|---|---|
-| 0:47 | **Ale** calls | "Asok junction is flooded, knee-high, cars are stalling. Nobody's hurt." The agent reads it back once: "Police (191) is being alerted." | *"One incident on the map. Every new incident goes to police first."* |
-| 1:20 | **Roberto** answers | The agent briefs him unprompted. **Roberto:** "This needs a boat and a pump. Pass it to the rescue center." The agent hands it over and says goodbye. | *"No form and no confirmation loop. The handover is recorded: who, why, when."* |
-| 1:40 | **Alonso** answers | The briefing opens with "Roberto from police passed this to you." **Alonso:** "Accept. Five minutes." | *"Ale is still on the line and just heard it."* |
-| 1:50 | **Bernardo** calls | "The water's rising at Asok, and an elderly woman is stuck in her car." The agent asks: "Are you calling about the flood at Asok junction?" **Bernardo:** "Yes." It answers: "Alonso from the rescue center is already on the way, about four minutes." | *"Linked. **Nobody was rung twice**, and the trapped woman is now on the same incident."* |
+### 2:05 · Speaker 2 · How it's built
 
-If the calls run long, cut Roberto's first exchange. The handover and Bernardo's call are the two moments that matter.
+> Each phone talks to **OpenAI Realtime** over WebRTC. The API key never leaves our **FastAPI** server, which listens to every call through a **sideband**. **Every decision is plain code, not the model**: routing, linking, timeouts and status. **103 automated tests**, in English and Thai.
 
-### 2:05–2:30 · How it's built (slide 4: architecture)
+### 2:22 · Speaker 2 · Use of Codex
 
-> **P:** Each browser talks to **OpenAI Realtime** over WebRTC. The API key never leaves our **FastAPI** server, which opens a **sideband** on every call to receive the transcripts and tool calls. **The decisions are plain code, not the model**: routing, linking, timeouts and every status. The model only proposes, through tools. **103 automated tests** cover it, in **English and Thai**.
+> We built **spec-first**. Every feature began as an OpenSpec proposal, and Codex and Claude Code worked from the same rules. **Codex built our Flood Atlas**: it verified the Hat Yai satellite flood data, calculated the flooded area by district, and tested the map. Every step is logged in the repo.
 
-### 2:30–2:48 · Use of Codex (slide 5)
+### 2:42 · Bernardo · Close
 
-> **P:** We worked **spec-first**. Every feature began as an OpenSpec proposal, and Codex and Claude Code followed the same rules and specs. **Codex built our Flood Atlas**: it verified the Hat Yai flood observations, calculated the flooded area by district, and tested the map. It's all logged in the repo.
+> In 2011, floods killed **more than 800 people** in Thailand. They will come again. Next: a real phone number, more agencies, and live flood maps. **One incident, many voices, nobody counted twice.** This is naga.
 
-### 2:48–3:00 · Close (slide 6)
+### Facts and sources
 
-> **P:** Next: a real phone number, more agencies, and GISTDA flood layers. **One incident, many voices, nobody counted twice.** This is naga.
+| Number | What | Source |
+|---|---|---|
+| 160+ | Killed in the southern Thailand floods across nine provinces; at least 110 in Songkhla, where Hat Yai is | [ABC News, 30 Nov 2025](https://www.abc.net.au/news/2025-11-30/thailand-floods-death-toll-rises/106082418) (Health Ministry estimate) |
+| 77,000 / 16,000 | People who asked the authorities for help via social media at the height of the floods / people evacuated | [ABC News, 30 Nov 2025](https://www.abc.net.au/news/2025-11-30/thailand-floods-death-toll-rises/106082418) ("according to authorities") |
+| 32 hours | A snake-bitten mother's wait for rescue | [South China Morning Post, Nov 2025](https://www.scmp.com/week-asia/people/article/3334471/thai-flood-victim-bitten-deadly-snake-waits-32-hours-rescue) |
+| Thousands | Calls to one Hat Yai volunteer rescue group over three days | [Al Jazeera, 26 Nov 2025](https://www.aljazeera.com/news/2025/11/26/southern-thailand-floods-kill-13-leave-thousands-stranded) |
+| 700,000 | People affected by the Bangkok floods; the BMA took calls for help on 1669 and 1555 | [Bangkok Post, 28 Sep 2026](https://www.bangkokpost.com/thailand/general/3327445/700000-suffering-under-bangkok-floods) |
+| 7,200 a day | Calls to the 1669 emergency medical line during the Bangkok floods, against about 3,000 normally | [Khaosod English, 28 Sep 2026](https://www.khaosodenglish.com/news/2026/09/28/bangkok-floods-affect-700000-people-as-eight-districts-remain-flooded/) (single source) |
+| 815 | Deaths in the 2011 Thailand floods (Thai government); the World Bank assessment gives more than 680, so the script says "more than 800" | [2011 Thailand floods](https://en.wikipedia.org/wiki/2011_Thailand_floods), [World Bank rapid assessment](https://www.preventionweb.net/quick/69697) |
+| US$46.5 bn | Damage and losses from the 2011 floods | [World Bank rapid assessment](https://www.preventionweb.net/quick/69697) |
 
 ---
 
@@ -138,4 +149,5 @@ These come from [floodlink-context.md §2](floodlink-context.md) and the repo:
 - **Partnerships:** no adoption, partnership or access to real dispatch systems.
 - **Agency links:** no affiliation with the Royal Thai Police, any rescue service or the government.
 - **Uniqueness:** don't say no one else does this. We have a positioning, not a novelty search.
+- **77,000 is requests for help, not emergencies:** many were likely repeats, which is the problem naga links.
 - **Codex scope:** don't say Codex built the voice and dispatch core. The logs on `main` say Claude Code did. Codex's work is the Flood Atlas, on the `alonso/flood-atlas` branch.
