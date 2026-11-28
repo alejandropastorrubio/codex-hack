@@ -352,7 +352,6 @@ const fleet = (() => {
         if (!s) continue;
         if (kind === "fire" && !fireShown && !still) {
           fireShown = true;
-          for (const f of data.fire_stations) stationMarker("fire", f);
           (data.fire_loops || []).forEach((coords, i) => addUnit("fire", coords, {offset: i * 700}));
         }
         const due = trip?.due && !trip.superseded;
@@ -503,13 +502,11 @@ const fleet = (() => {
         if (!res.ok) return;
         data = await res.json();
       } catch { return; }
-      // Patrols and every station's icon give the live map texture; the snapshot leaves them out to stay simple.
-      // Live: every police and fire station and the patrols are on the map from the start, before any call.
+      // Patrols give the live map texture; the snapshot leaves them out to stay simple. Stations show only as big
+      // beacons once rung: the small icon of every station cluttered the map, so it is no longer drawn.
       if (!still) {
-        for (const s of data.police_stations || []) stationMarker("police", s);
         (data.police_loops || []).forEach((coords, i) => addUnit("police", coords, {offset: i * 900}));
         fireShown = true;
-        for (const s of data.fire_stations || []) stationMarker("fire", s);
         (data.fire_loops || []).forEach((coords, i) => addUnit("fire", coords, {offset: i * 700}));
       }
       // A hand on the map wins: dragging or zooming pauses the camera for a while.
