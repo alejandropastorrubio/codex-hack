@@ -7,7 +7,7 @@ from codex_hack import language
 DEFAULT_MODEL = "gpt-realtime-2.1"
 DEFAULT_TRANSCRIBE_MODEL = "gpt-live-transcribe"
 VOICE = "marin"
-DEFAULT_VOICE_SPEED = 1.5  # the fastest OpenAI allows: the demo has three minutes (decided 28 Nov 2026)
+DEFAULT_VOICE_SPEED = 1.3  # fast enough for the three-minute demo, still clear (1.5 tried and dropped, 28 Nov 2026)
 
 # English greeting; see language.GREETINGS for Thai and bilingual.
 GREETING = language.GREETING_EN
