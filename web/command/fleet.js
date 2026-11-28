@@ -166,7 +166,7 @@ const fleet = (() => {
     unit.dispatch = {acceptedAt, durationMs, name: rescue.name || "Rescue center"};
     // The label rides on its own marker so it stays upright while the truck turns.
     const label = document.createElement("div");
-    label.className = "vehicle-label";
+    label.className = "truck-label";
     unit.label = label;
     unit.labelMarker = new maplibregl.Marker({element: label, anchor: "top", offset: [0, 24]}).setLngLat(coords[0]).addTo(map);
     story.dispatch.unit = unit;

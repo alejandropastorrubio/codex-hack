@@ -475,7 +475,7 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
   position: absolute; left: 50%; top: calc(100% + 6px); white-space: nowrap; pointer-events: none;
   font: 600 .75rem/1.2 var(--sans); color: var(--text); background: var(--panel); padding: .15rem .45rem; border-radius: 7px; box-shadow: var(--shadow);
 }
-.vehicle-label { position: static; z-index: 6; color: #fff; background: var(--critical); }
+.truck-label { white-space: nowrap; pointer-events: none; font: 600 .78rem/1.2 var(--sans); color: #fff; background: var(--critical); padding: .2rem .5rem; border-radius: 7px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
 .station { cursor: default; }
 .station-icon {
   display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--panel);
