@@ -1,6 +1,6 @@
-<h1 align="center">codex-hack</h1>
+<h1 align="center">FloodLink</h1>
 
-<h3 align="center">One-line pitch goes here.</h3>
+<h3 align="center">From a citizen's voice to a coordinated rescue: flood calls become one incident, police are briefed by voice, and the rescue center is rung when police ask.</h3>
 
 <p align="center">TSIN × OpenAI Codex Hackathon · London, 28 Nov 2026 · Track: Smart Cities and Global Connectivity · <a href="docs/hackathon.md">Context</a></p>
 
@@ -14,11 +14,109 @@
 
 ## Why
 
-TBD.
+In a Bangkok flood, many people call about the same street at once, with overlapping and partial details. Call-takers repeat the same questions, and responders hear the same emergency several times before anyone sends a boat. FloodLink answers every call with an AI call-taker, links the calls into one incident, and briefs each responder by voice from all the callers' words. A second agency joins only when a responder asks for it.
+
+It is a **simulation**: teammates play the callers and responders, and no real emergency number is ever called. It works in **English and Thai** (the live demo is in English).
 
 ## How it works
 
-TBD.
+Three roles, each on a web page, no app to install:
+
+- **Callers** (`/`): talk to the AI call-taker from a browser.
+- **Police 191** (`/police`) and the **rescue center 199** (`/rescue`, rescue and fire): responders on their own phones. A page rings when an incident is sent to their agency.
+- **Command dashboard** (`/dashboard`): every incident, each agency's status and every conversation, live.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    subgraph Browsers
+        C["Caller page /"]
+        P["Police phone /police"]
+        R["Rescue center phone /rescue"]
+        D["Dashboard /dashboard"]
+    end
+    subgraph Laptop["Laptop: one FastAPI process, state in memory"]
+        S["Server: tools, incidents, dispatch"]
+    end
+    O["OpenAI Realtime: intake and briefing agents"]
+
+    C <-->|"voice (WebRTC)"| O
+    P <-->|"voice (WebRTC)"| O
+    R <-->|"voice (WebRTC)"| O
+    S -->|"creates each call, sideband gets transcripts and tool calls"| O
+    S -->|"SSE: rings"| P
+    S -->|"SSE: rings"| R
+    S -->|"SSE: incidents, roster"| D
+    T["cloudflared HTTPS tunnel"] --- P
+    T --- R
+```
+
+- **Voice goes straight between each browser and OpenAI.** The server creates every call, so the API key never reaches a browser.
+- **The server attaches a sideband to each call.** It receives the transcripts and the agent's tool calls (`report_incident`, `record_response`, `request_agency`), applies them to the incident, and pushes every change to the pages over Server-Sent Events.
+- **AI for conversation, plain code for decisions.** The routing rule, linking, who may answer a ring, timeouts and every status change are deterministic server code. The model can only propose an action through a tool.
+
+### Workflow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C1 as Caller 1
+    actor C2 as Caller 2
+    participant AI as AI agents (OpenAI Realtime)
+    participant S as Server
+    actor P as Police 191
+    actor R as Rescue center 199
+    participant D as Dashboard
+
+    C1->>AI: "Asok junction is flooded, knee-high, nobody hurt"
+    AI->>S: report_incident(flood, Asok junction, police)
+    S-->>D: INC-1 created
+    S-->>P: ring
+    C2->>AI: "Water rising at Asok, an elderly woman is stuck in her car"
+    AI->>C2: "Are you calling about the flood at Asok junction already reported?"
+    C2->>AI: "Yes"
+    AI->>S: report_incident(same_incident_id = INC-1)
+    S-->>D: INC-1: 2 reports, trapped woman added (no second dispatch)
+    P->>AI: answers: briefed from both callers' words
+    P->>AI: "Send the rescue center with a boat"
+    AI->>S: request_agency(rescue, "boat"), after confirming with police
+    S-->>R: ring, "requested by Somchai of Police"
+    R->>AI: answers: "Accept, 5 minutes"
+    AI->>S: record_response(accept, 5)
+    S-->>D: Rescue center: accepted, Niran, 5 min
+    S->>AI: update for callers still on the line
+    AI->>C2: "The rescue center accepted, about 5 minutes away"
+```
+
+1. **Intake.** The agent asks what happened, where, whether anyone is hurt or in danger, and a callback number, one question at a time. It reads the location back.
+2. **Incident.** As soon as it knows what, where and who is in danger, it calls `report_incident`. The server creates the incident and sends it to one agency: the **rescue center** if anyone is trapped, hurt or needs evacuation (or there is a fire), otherwise **police**.
+3. **Linking.** Each new call sees the open incidents. If the caller confirms it is the same one, the call is added as a further report. Nothing is dispatched again, and two witnesses of the same woman are one woman.
+4. **Ring and briefing.** Every on-duty responder of that agency is rung; the first to answer takes it. A briefing agent speaks first, answers only from the incident and the callers' transcripts, and says "I don't have that information" otherwise.
+5. **Escalation.** A responder can ask for the other agency. The agent confirms which one, and the server records who asked and why before ringing it.
+6. **Closing the loop.** Accept (with the minutes the responder said) or decline (with the reason) shows on the dashboard and is told to every caller still on the line.
+
+### Assignment status
+
+```mermaid
+stateDiagram-v2
+    [*] --> ringing: agency dispatched, someone on duty
+    [*] --> no_unit: nobody on duty
+    ringing --> in_briefing: a responder answers
+    ringing --> unanswered: no answer within RING_TIMEOUT_S
+    in_briefing --> accepted: "accept, N minutes"
+    in_briefing --> declined: "decline, reason"
+    accepted --> [*]
+    declined --> [*]
+```
+
+Accepted is not arrived, and arrived is not rescued: the system never shows "rescued", and nothing is re-dispatched automatically.
+
+### Languages
+
+Every agent runs in English (`en`, the default and the live demo), Thai (`th`), or both (`both`, which follows the speaker's language). Set `FLOODLINK_LANGUAGE`, or add `?lang=th` to a page for one call. Incidents are written in English so every responder can read them, and transcripts keep the language spoken.
+
+More detail: [docs/architecture.md](docs/architecture.md) (modules, routes, events), [docs/floodlink-context.md](docs/floodlink-context.md) (product decisions and safety rules), and [docs/demo-script.md](docs/demo-script.md) (the stage script, English and Thai).
 
 ## Built on Codex
 

@@ -1,27 +1,32 @@
 # FloodLink demo script: Asok junction
 
-Rehearsal script for the flow in [floodlink-context.md §3](floodlink-context.md) and the `add-browser-voice-intake`, `add-officer-dispatch` and `add-thai-language-option` specs. **Everything is simulated:** fictional callers and victims, teammates as responders, no real emergency numbers dialled.
+Rehearsal script for the flow in [floodlink-context.md §3](floodlink-context.md) and the code on `main` (`agent.py`, `briefing.py`). **Everything is simulated:** fictional callers and victims, teammates as responders, no real emergency number is ever dialled.
 
+> **Three roles: callers, police (191) and the rescue center (199).** The rescue center handles rescue *and* fire. There is no separate fire or ambulance page.
+>
 > **Language: FloodLink works in Thai and English. The live demo is in English.**
-> - **English (live demo, default):** open the pages as they are: `/`, `/officer`, `/dashboard`.
-> - **Thai:** open `/?lang=th` for the caller and `/officer?lang=th` for responders, or start the server with `FLOODLINK_LANGUAGE=th`.
-> - **Both:** `?lang=both` greets in both languages and follows whichever one the person speaks.
+> - **English (live demo, default):** use the pages as they are.
+> - **Thai:** add `?lang=th` to the caller and responder pages, or set `FLOODLINK_LANGUAGE=th`.
+> - **Both:** `?lang=both` follows whichever language the person speaks.
+> - **Where it lives:** Thai mode is in `add-thai-language-option` (branch `bernardo`). Check that it's on the branch you run before showing Thai.
 >
-> **Every line below has both languages.** We say the English column on stage. The Thai column is what the same call sounds like in Thai mode.
+> **Every line below has both languages.** We say the English column on stage. The Thai column is what the same call sounds like in Thai mode. Incidents are written in English in every mode, and transcripts keep the language spoken.
 >
-> **In every mode,** incident fields (type, summary, injuries) are written in English, so any responder and the dashboard can read every incident, and transcripts keep the language that was spoken.
->
-> **Agent lines are the expected wording.** The model says them from its instructions (`agent.py`, `briefing.py`, `language.py`). Only the greetings are fixed text.
+> **Agent lines are the expected wording.** The model says them from its instructions; only the greeting is fixed text.
 
-| Role | Who | Device |
+| Role | Who | Page |
 |---|---|---|
-| Caller one | teammate | laptop call page (`/`) |
-| Caller two | teammate (or the same one, second call) | laptop call page (`/`) |
-| Police, "Somchai" | teammate | phone, officer page (`/officer`), earphones |
-| Fire and rescue, "Niran" | teammate | phone, officer page (`/officer`), earphones |
-| Presenter | teammate | dashboard (`/dashboard`) on the projector |
+| Caller one | teammate | laptop: `/` |
+| Caller two | teammate (or the same one, second call) | laptop: `/` |
+| Police, "Somchai" | teammate, phone + earphones | `/police` |
+| Rescue center, "Niran" | teammate, phone + earphones | `/rescue` |
+| Presenter | teammate | `/dashboard` on the projector |
 
-**The story in one line:** two calls become one linked incident, police is briefed by voice and asks fire for a boat, fire accepts with "5 minutes", and the dashboard shows every step.
+Before starting:
+- Run the server with `RING_TIMEOUT_S=180`, so police can wait for caller two without the ring timing out.
+- Start the tunnel, and give the phones `https://<tunnel>/police` and `https://<tunnel>/rescue`.
+
+**The story in one line:** two calls become one linked incident. Police is briefed by voice and asks the rescue center for a boat. The rescue center accepts with "5 minutes", and the dashboard shows every step.
 
 ---
 
@@ -29,99 +34,116 @@ Rehearsal script for the flow in [floodlink-context.md §3](floodlink-context.md
 
 | Time | Stage | On stage | Dashboard |
 |---|---|---|---|
-| 0:00–0:15 | 0 | Hook. Somchai (police) and Niran (fire) are already on duty | Somchai under police, Niran under fire. No incidents |
-| 0:15–0:50 | 1 | **Caller one**, full call | INC-1: flood, Asok junction, no injuries, 1 report. Police: ringing. Somchai's phone rings |
-| 0:50–1:25 | 2 | **Caller two.** The agent asks whether this is the flooding already reported, and the caller says yes | Same card: 2 reports, summary now includes the elderly woman. No second dispatch. The ringing police card updates |
-| 1:25–2:05 | 3 | **Somchai answers.** Briefed unprompted, asks how deep the water is, asks fire for a boat | Police: in briefing (Somchai). Fire: ringing, requested by Somchai, "need a rescue boat" |
-| 2:05–2:35 | 4 | **Niran answers.** Briefing opens with who asked and why. Accepts with "5 minutes" | Fire: accepted, Niran, 5 min |
-| 2:35–2:50 | 5 | Caller two, still on the line, hears it. Presenter: "Same call works in Thai: `?lang=th`" | Every transcript is visible on the card |
+| 0:00–0:15 | 0 | Hook. Somchai (police) and Niran (rescue center) are already on duty | Somchai under police, Niran under rescue center. No incidents |
+| 0:15–0:50 | 1 | **Caller one**, full call | INC-1: flood, Asok junction, nobody in danger, 1 report. Police: ringing |
+| 0:50–1:25 | 2 | **Caller two.** The agent asks whether this is the flood already reported; the caller says yes | Same card: 2 reports, now with the elderly woman. No new dispatch. The police ring updates |
+| 1:25–2:05 | 3 | **Somchai answers.** Briefed unprompted, asks how deep the water is, asks the rescue center for a boat, sends a patrol car | Police: in briefing, then accepted (10 min). Rescue center: ringing, requested by Somchai, "boat" |
+| 2:05–2:35 | 4 | **Niran answers.** The briefing opens with who asked and why. Accepts with "5 minutes" | Rescue center: accepted, Niran, 5 min |
+| 2:35–2:50 | 5 | Caller two, still on the line, hears it. Presenter: "The same call works in Thai" | Every transcript visible on the card |
 
 **Rehearse this:**
-- **Police must not answer too early.** Somchai lets the phone ring until caller two has confirmed, so the briefing covers both reports. The ring times out after 90 s.
-- **Caller two stays on the line** until fire accepts, otherwise stage 5 has nobody to tell.
-- **Run the "not the same incident" case once:** caller two says "No, this is a different place", and a second incident is created.
-- **Run one full Thai call** (`/?lang=th`) and one `?lang=both` call that switches language halfway, so we can answer "does it really work in Thai?" with something we have heard ourselves.
+- **Somchai lets the phone ring** until caller two has confirmed, so the briefing covers both reports.
+- **Caller two stays on the line** until the rescue center accepts, otherwise stage 5 has nobody to tell.
+- **Say the place clearly:** "Asok junction, Sukhumvit Road". The briefing can only repeat what the speech-to-text heard.
+- **Run the "not the same incident" case once:** caller two says "No, this is somewhere else", and a second incident is created.
 
 ---
 
 ## 1. Intake agent (both callers)
 
-One short question at a time: what happened, the exact location, whether anyone is hurt or trapped, a callback number. The agent reads the location back and never promises help will arrive. It only says which agency is being alerted.
+It asks only for what it doesn't know yet, one short question at a time:
+1. what happened;
+2. the exact location (a road, soi, junction, BTS/MRT station or landmark is enough);
+3. whether anyone is hurt or in danger;
+4. a callback number.
+
+It reads the location back and never says help is on the way. It only says which agency is being alerted.
+
+**Routing (fixed rule, in code):**
+- **Rescue center:** anyone trapped, hurt or needing evacuation, and fires.
+- **Police:** a flood where nobody is in danger, crime, traffic, and everything else.
 
 | Step | English (live demo) | Thai (`?lang=th`) |
 |---|---|---|
 | Greeting (fixed text) | "Bangkok emergency line, what is your emergency?" | "สายด่วนเหตุฉุกเฉินกรุงเทพฯ ค่ะ เกิดเหตุอะไรคะ" |
-| Location | "Where exactly are you? A street, soi, BTS or MRT station, or a landmark." | "เกิดเหตุที่ไหนคะ บอกชื่อถนน ซอย สถานีบีทีเอสหรือเอ็มอาร์ที หรือสถานที่ใกล้เคียงได้เลยค่ะ" |
-| People | "Is anyone hurt or trapped?" | "มีคนบาดเจ็บหรือติดอยู่ไหมคะ" |
-| Callback | "What number can we call you back on?" | "ขอเบอร์โทรกลับด้วยค่ะ" |
-| Read-back | "So that's {location}. Is that right?" | "ขอทวนนะคะ เกิดเหตุที่{สถานที่} ถูกต้องไหมคะ" |
+| Location | "Where exactly is this? A road, soi, junction or BTS station is fine." | "เกิดเหตุที่ไหนคะ บอกชื่อถนน ซอย แยก หรือสถานีบีทีเอสได้เลยค่ะ" |
+| People | "Is anyone hurt, trapped or in danger?" | "มีคนบาดเจ็บ ติดอยู่ หรือตกอยู่ในอันตรายไหมคะ" |
+| Callback | "What number can responders call you back on?" | "ขอเบอร์โทรกลับด้วยค่ะ" |
+| Read-back | "So that's {location}. Is that correct?" | "ขอทวนนะคะ เกิดเหตุที่{สถานที่} ถูกต้องไหมคะ" |
 | Possible match | "Are you calling about the {type} at {location} that was already reported?" | "ใช่เหตุ{ประเภท}ที่{สถานที่}ที่มีคนแจ้งไว้แล้วหรือเปล่าคะ" |
-| Close: new incident | "Thank you. I'm alerting the {agency} now. Please stay on the line." | "ขอบคุณค่ะ กำลังแจ้ง{หน่วยงาน}ให้นะคะ กรุณาถือสายรอไว้ก่อนค่ะ" |
-| Close: linked report | "Thank you. Help is already being arranged for that incident, and I've passed on what you told me. Please stay on the line." | "ขอบคุณค่ะ เหตุนี้กำลังประสานความช่วยเหลืออยู่แล้ว และส่งข้อมูลของคุณต่อให้แล้วค่ะ กรุณาถือสายรอไว้ค่ะ" |
-| Close: nobody on duty | "Thank you. I've logged this, and a dispatcher will follow up with you." | "ขอบคุณค่ะ บันทึกเหตุไว้แล้ว เจ้าหน้าที่ศูนย์จะติดต่อกลับนะคะ" |
-| Update while on the line | "An update: {agency} has accepted and is about {minutes} minutes away." | "แจ้งความคืบหน้าค่ะ {หน่วยงาน}รับเหตุแล้ว จะถึงในประมาณ {นาที} นาทีค่ะ" |
+| New incident | "{Police (191) / The rescue center (199)} is being alerted. Please stay on the line." | "กำลังแจ้ง{ตำรวจ 191 / ศูนย์กู้ภัย 199}ให้นะคะ กรุณาถือสายรอไว้ค่ะ" |
+| Linked report | "Help is already being arranged for this incident, and your details were passed on. Please stay on the line." | "เหตุนี้กำลังประสานความช่วยเหลืออยู่แล้ว และส่งข้อมูลของคุณต่อให้แล้วค่ะ กรุณาถือสายรอไว้ค่ะ" |
+| Nobody on duty | "A dispatcher will follow up with you. Please stay on the line." | "เจ้าหน้าที่ศูนย์จะติดต่อกลับนะคะ กรุณาถือสายรอไว้ค่ะ" |
+| Update: accepted | "Update: the rescue center accepted and is about 5 minutes away." | "แจ้งความคืบหน้าค่ะ ศูนย์กู้ภัยรับเหตุแล้ว จะถึงในประมาณห้านาทีค่ะ" |
+| Update: no answer / declined | "Update: a dispatcher is arranging another unit." | "แจ้งความคืบหน้าค่ะ เจ้าหน้าที่ศูนย์กำลังจัดหน่วยอื่นให้ค่ะ" |
 
-In Thai mode the agent still writes the incident in English, for example location "แยกอโศก (Asok junction)" and summary "Road flooded knee-high, cars stalling." So the English-speaking dashboard and any responder can read it.
-
-### Caller one
-
-| Agent asks | English (live demo) | Thai |
-|---|---|---|
-| What happened | "The road at Asok junction is flooded. The water is knee-high and cars are stalling." | "ถนนตรงแยกอโศกน้ำท่วมครับ น้ำสูงถึงเข่า รถดับกันหลายคันแล้ว" |
-| Where exactly | "Asok junction, where Sukhumvit Road crosses Asok Montri, by the BTS." | "แยกอโศกครับ ตรงที่ถนนสุขุมวิทตัดกับถนนอโศกมนตรี ใกล้บีทีเอส" |
-| Hurt or trapped | "No, nobody's hurt." | "ไม่มีใครเจ็บครับ" |
-| Callback | "081 234 5678." | "ศูนย์แปดหนึ่ง สองสามสี่ ห้าหกเจ็ดแปดครับ" |
-| Read-back | "Yes, that's right." | "ใช่ครับ ถูกต้อง" |
-
-→ Incident created: flood, Asok junction, no injuries. A flood with nobody trapped goes to **police** first.
-
-### Caller two
+### Caller one: flood, nobody in danger → police
 
 | Agent asks | English (live demo) | Thai |
 |---|---|---|
-| What happened | "The water is rising really fast at Asok, and there's an elderly woman stuck in her car." | "น้ำขึ้นเร็วมากเลยค่ะที่อโศก มีคุณยายติดอยู่ในรถ ออกมาไม่ได้" |
-| Where exactly | "Asok, near the BTS station." | "อโศกค่ะ ใกล้สถานีบีทีเอส" |
-| Possible match | "Yes, that's the one." | "ใช่ค่ะ เหตุเดียวกันเลย" |
-| Hurt or trapped | "The old lady can't get out of her car. I don't know if she's hurt." | "คุณยายออกจากรถไม่ได้ค่ะ ไม่รู้ว่าบาดเจ็บหรือเปล่า" |
+| What happened | "My name is Somsri. The road at Asok junction is flooded. The water is knee-high and cars are stalling." | "ดิฉันชื่อสมศรีค่ะ ถนนตรงแยกอโศกน้ำท่วม น้ำสูงถึงเข่า รถดับกันหลายคันแล้วค่ะ" |
+| Where exactly | "Asok junction, where Sukhumvit Road crosses Asok Montri, by the BTS." | "แยกอโศกค่ะ ตรงที่ถนนสุขุมวิทตัดกับถนนอโศกมนตรี ใกล้บีทีเอส" |
+| Hurt or in danger | "No, nobody's hurt." | "ไม่มีใครเจ็บค่ะ" |
+| Callback | "081 234 5678." | "ศูนย์แปดหนึ่ง สองสามสี่ ห้าหกเจ็ดแปดค่ะ" |
+| Read-back | "Yes, that's right." | "ใช่ค่ะ ถูกต้อง" |
+
+→ INC-1: flood, Asok junction, nobody in danger, so it goes to **police**. Somchai's phone rings.
+
+### Caller two: same flood, someone trapped → linked
+
+| Agent asks | English (live demo) | Thai |
+|---|---|---|
+| What happened | "I'm Malee. The water is rising really fast at Asok junction, and an elderly woman is stuck in her car." | "ดิฉันชื่อมาลีค่ะ น้ำขึ้นเร็วมากที่แยกอโศก มีคุณยายติดอยู่ในรถ ออกมาไม่ได้" |
+| "Are you calling about the flood at Asok junction…?" | "Yes, that's the one." | "ใช่ค่ะ เหตุเดียวกันเลย" |
+| Hurt or in danger | "She can't get out of the car. I don't know if she's hurt." | "คุณยายออกจากรถไม่ได้ค่ะ ไม่รู้ว่าบาดเจ็บหรือเปล่า" |
 | Callback | "089 876 5432." | "ศูนย์แปดเก้า แปดเจ็ดหก ห้าสี่สามสองค่ะ" |
 | Read-back | "Yes." | "ใช่ค่ะ" |
 
-→ Linked as report 2: the summary now includes the trapped woman, the location stays "Asok junction", and nothing is dispatched again.
-
-Callers use ครับ or ค่ะ to match the speaker.
+→ Linked as report 2 on INC-1: the summary now includes the trapped woman, and nothing is dispatched again. Each caller says their name in their first line. It isn't a field the agent asks for, but it stays in that caller's transcript.
 
 ---
 
-## 2. Briefing agent → police (Somchai)
+## 2. Briefing → police (Somchai, `/police`)
 
-| Step | English (live demo) | Thai (`/officer?lang=th`) |
+| Step | English (live demo) | Thai (`/police?lang=th`) |
 |---|---|---|
-| Opening (unprompted) | "This is FloodLink, a simulation. Incident INC-1: Asok junction is flooded and the water is rising fast. An elderly woman is stuck in her car. Two callers reported it. Can you accept, and when can you be there?" | "ฟลัดลิงก์ค่ะ เป็นการจำลองสถานการณ์ เหตุ INC-1 น้ำท่วมที่แยกอโศก น้ำกำลังขึ้นเร็ว มีคุณยายติดอยู่ในรถ มีผู้แจ้งสองรายค่ะ รับเหตุไหมคะ จะถึงในกี่นาทีคะ" |
-| Somchai: depth? | "How deep is the water?" | "น้ำลึกแค่ไหนครับ" |
-| Agent answers from the reports | "Caller one said knee-high, and caller two said it is rising fast." | "ผู้แจ้งรายแรกบอกว่าสูงถึงเข่า รายที่สองบอกว่าน้ำกำลังขึ้นเร็วค่ะ" |
-| Somchai: injured? | "Is the woman injured?" | "คุณยายบาดเจ็บไหมครับ" |
-| Agent doesn't know | "I don't have that information. The caller didn't know." | "ไม่มีข้อมูลส่วนนั้นค่ะ ผู้แจ้งไม่ทราบค่ะ" |
-| Somchai escalates | "We need fire and rescue with a rescue boat." | "ขอหน่วยดับเพลิงและกู้ภัยพร้อมเรือกู้ภัยด้วยครับ" |
-| Agent confirms first | "To confirm, you want me to call fire and rescue for a rescue boat?" | "ยืนยันนะคะ ให้เรียกหน่วยดับเพลิงและกู้ภัยพร้อมเรือกู้ภัย ใช่ไหมคะ" |
+| Agent opens, unprompted | "Flooding at Asok junction, where Sukhumvit Road crosses Asok Montri. The water is rising fast and an elderly woman is stuck in her car; injuries unknown. Two callers reported it. Do you accept, and how many minutes until you arrive?" | "น้ำท่วมที่แยกอโศก ตรงถนนสุขุมวิทตัดกับอโศกมนตรีค่ะ น้ำกำลังขึ้นเร็ว มีคุณยายติดอยู่ในรถ ไม่ทราบว่าบาดเจ็บหรือไม่ มีผู้แจ้งสองรายค่ะ รับเหตุไหมคะ อีกกี่นาทีถึงคะ" |
+| Somchai | "How deep is the water?" | "น้ำลึกแค่ไหนครับ" |
+| Agent (from caller one's words) | "Caller one said knee-high, and caller two said it is rising fast." | "ผู้แจ้งรายแรกบอกว่าสูงถึงเข่า รายที่สองบอกว่าน้ำกำลังขึ้นเร็วค่ะ" |
+| Somchai | "We need the rescue center to send a boat for the woman." | "ขอศูนย์กู้ภัยส่งเรือมาช่วยคุณยายด้วยครับ" |
+| Agent confirms first | "To confirm: you want the rescue center, for a boat?" | "ยืนยันนะคะ ให้เรียกศูนย์กู้ภัย พร้อมเรือ ใช่ไหมคะ" |
 | Somchai | "Yes." | "ใช่ครับ" |
-| Agent | "Fire and rescue is being rung now." | "กำลังเรียกหน่วยดับเพลิงและกู้ภัยให้ค่ะ" |
+| Agent | "The rescue center is being rung now. Do you accept the incident yourself?" | "กำลังเรียกศูนย์กู้ภัยให้ค่ะ ตำรวจรับเหตุด้วยไหมคะ" |
+| Somchai | "Yes, a patrol car will close the road. Ten minutes." | "รับครับ จะส่งรถสายตรวจไปปิดถนน อีกสิบนาที" |
 
-## 3. Briefing agent → fire and rescue (Niran)
+If the agent doesn't have something, it says "I don't have that information." It never guesses.
 
-| Step | English (live demo) | Thai |
+## 3. Briefing → rescue center (Niran, `/rescue`)
+
+| Step | English (live demo) | Thai (`/rescue?lang=th`) |
 |---|---|---|
-| Opening (unprompted) | "This is FloodLink, a simulation. Somchai from police asked for fire and rescue: they need a rescue boat. Incident INC-1: Asok junction is flooded, the water is rising fast, and an elderly woman is stuck in her car. Can you accept, and how many minutes away are you?" | "ฟลัดลิงก์ค่ะ เป็นการจำลองสถานการณ์ คุณสมชายจากตำรวจขอหน่วยดับเพลิงและกู้ภัย ต้องการเรือกู้ภัยค่ะ เหตุ INC-1 น้ำท่วมที่แยกอโศก น้ำกำลังขึ้นเร็ว มีคุณยายติดอยู่ในรถ รับเหตุไหมคะ อีกกี่นาทีถึงคะ" |
-| Niran | "Accept. We'll be there in 5 minutes." | "รับเหตุครับ อีกห้านาทีถึง" |
-| Agent | "Thank you. Fire and rescue accepted, about 5 minutes. I'll let the callers know." | "ขอบคุณค่ะ หน่วยดับเพลิงและกู้ภัยรับเหตุแล้ว ประมาณห้านาที จะแจ้งผู้แจ้งให้ทราบค่ะ" |
+| Agent opens, unprompted | "Somchai from police requested the rescue center: a boat for an elderly woman stuck in her car. Flooding at Asok junction, water rising fast, two callers. Do you accept, and how many minutes until you arrive?" | "คุณสมชายจากตำรวจขอศูนย์กู้ภัยค่ะ ต้องการเรือไปช่วยคุณยายที่ติดอยู่ในรถ น้ำท่วมที่แยกอโศก น้ำกำลังขึ้นเร็ว มีผู้แจ้งสองราย รับเหตุไหมคะ อีกกี่นาทีถึงคะ" |
+| Niran | "Accept. We'll be there with a boat in 5 minutes." | "รับเหตุครับ จะนำเรือไป อีกห้านาทีถึง" |
+| Agent | "Accepted, about 5 minutes. Goodbye." | "รับทราบค่ะ ประมาณห้านาที ขอบคุณค่ะ" |
 
-**Unscripted on purpose:** Niran may say 8 minutes or decline. The dashboard must show exactly what was said. A decline is never re-dispatched automatically, and nothing ever shows "rescued".
+**Unscripted on purpose:** Niran may say another time or decline. The dashboard shows exactly what was said. A decline is never re-dispatched automatically, and nothing ever shows "rescued".
 
 ---
+
+## What reaches the responders and the dashboard
+
+| From the call | Where it goes |
+|---|---|
+| What happened, where, who is hurt or in danger | Incident fields (type, location, summary, injuries), written by the agent through `report_incident`. They're shown on the ringing phone and the dashboard card, and read in the briefing |
+| Everything each caller said, including their name | That caller's transcript on the incident. The briefing agent reads every transcript; the dashboard shows each one collapsible |
+| Callback number | Stored on the incident and kept private |
+| Who asked for the rescue center, and why | "Requested by" on the rescue center line, and the opening of its briefing |
+| Accept with minutes / decline with reason | The agency's status line on the dashboard, and an update to callers still on the line |
 
 ## Hardest Q&A questions
 
-1. **"Does it actually work in Thai?"** Yes. Every agent runs in English, Thai or both, and in both mode it follows the caller's language. We demo in English for reliability on stage. Incidents are kept in English so any responder can read them, and each caller's words are kept in their own language. We have not yet tested it with native speakers on noisy lines, so we say "supported", not "validated".
-2. **"How does it know two calls are the same incident?"** The agent sees the open incidents when the call starts and asks the caller to confirm. It links only on a yes, and on a no it opens a separate incident. Each report keeps its own transcript.
-3. **"Can the AI dispatch on its own?"** No. The first agency follows a fixed routing rule (police for a flood with nobody trapped, fire when someone is trapped). A second agency is rung only when a responder asks for it, and the server records who asked, why and when. Accepting requires the arrival time the responder said.
-4. **"What if two responders answer?"** The first answer claims the assignment, and the other phone stops ringing and shows "taken".
-5. **"Is this replacing 191 or 1669?"** No. It is a simulation of an overflow layer for a command centre.
+1. **"How does it know two calls are the same incident?"** The agent sees the open incidents when a call starts, asks the caller to confirm, and links only on a yes. Each report keeps its own transcript.
+2. **"Can the AI dispatch on its own?"** No. The first agency follows a fixed routing rule. The rescue center is rung only when police asks for it, and the server records who asked, why and when. Accepting needs the minutes the responder said.
+3. **"Does it work in Thai?"** Yes: English, Thai or both. We demo in English for reliability on stage, and we haven't yet tested it with native speakers on noisy lines.
+4. **"What if two responders answer?"** The first answer takes the call, and the other phone shows "taken".
+5. **"Is this replacing 191 or 199?"** No. It is a simulation of an overflow layer for a command centre.
