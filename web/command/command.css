@@ -381,6 +381,9 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 @media (max-width: 1320px) and (min-width: 901px) {
   :root { --calls-w: 16.5rem; --sit-w: 19rem; --gap: .75rem; }
   .sit-title { font-size: 1.3rem; }
+  .brand { gap: .6rem; padding-inline: .75rem; }
+  .brand-logo img { height: 1.45rem; }
+  .brand-text { padding-left: .6rem; }
 }
 
 /* ---------- small screens: stack under the map ---------- */
