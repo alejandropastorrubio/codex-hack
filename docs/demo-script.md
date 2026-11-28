@@ -55,7 +55,7 @@ It asks only for what it doesn't know yet, one short question at a time:
 1. what happened;
 2. the exact location (a road, soi, junction, BTS/MRT station or landmark is enough);
 3. whether anyone is hurt or in danger;
-4. a callback number.
+4. the caller's name and a callback number.
 
 It reads the location back and never says help is on the way. It only says which agency is being alerted.
 
@@ -68,7 +68,7 @@ It reads the location back and never says help is on the way. It only says which
 | Greeting (fixed text) | "Bangkok emergency line, what is your emergency?" | "สายด่วนเหตุฉุกเฉินกรุงเทพฯ ค่ะ เกิดเหตุอะไรคะ" |
 | Location | "Where exactly is this? A road, soi, junction or BTS station is fine." | "เกิดเหตุที่ไหนคะ บอกชื่อถนน ซอย แยก หรือสถานีบีทีเอสได้เลยค่ะ" |
 | People | "Is anyone hurt, trapped or in danger?" | "มีคนบาดเจ็บ ติดอยู่ หรือตกอยู่ในอันตรายไหมคะ" |
-| Callback | "What number can responders call you back on?" | "ขอเบอร์โทรกลับด้วยค่ะ" |
+| Name + callback | "Can I have your name and a number to call you back on?" | "ขอชื่อและเบอร์โทรกลับด้วยค่ะ" |
 | Read-back | "So that's {location}. Is that correct?" | "ขอทวนนะคะ เกิดเหตุที่{สถานที่} ถูกต้องไหมคะ" |
 | Possible match | "Are you calling about the {type} at {location} that was already reported?" | "ใช่เหตุ{ประเภท}ที่{สถานที่}ที่มีคนแจ้งไว้แล้วหรือเปล่าคะ" |
 | New incident | "{Police (191) / The rescue center (199)} is being alerted. Please stay on the line." | "กำลังแจ้ง{ตำรวจ 191 / ศูนย์กู้ภัย 199}ให้นะคะ กรุณาถือสายรอไว้ค่ะ" |
@@ -81,10 +81,10 @@ It reads the location back and never says help is on the way. It only says which
 
 | Agent asks | English (live demo) | Thai |
 |---|---|---|
-| What happened | "My name is Somsri. The road at Asok junction is flooded. The water is knee-high and cars are stalling." | "ดิฉันชื่อสมศรีค่ะ ถนนตรงแยกอโศกน้ำท่วม น้ำสูงถึงเข่า รถดับกันหลายคันแล้วค่ะ" |
+| What happened | "The road at Asok junction is flooded. The water is knee-high and cars are stalling." | "ถนนตรงแยกอโศกน้ำท่วมค่ะ น้ำสูงถึงเข่า รถดับกันหลายคันแล้ว" |
 | Where exactly | "Asok junction, where Sukhumvit Road crosses Asok Montri, by the BTS." | "แยกอโศกค่ะ ตรงที่ถนนสุขุมวิทตัดกับถนนอโศกมนตรี ใกล้บีทีเอส" |
 | Hurt or in danger | "No, nobody's hurt." | "ไม่มีใครเจ็บค่ะ" |
-| Callback | "081 234 5678." | "ศูนย์แปดหนึ่ง สองสามสี่ ห้าหกเจ็ดแปดค่ะ" |
+| Name + callback | "Somsri. 081 234 5678." | "สมศรีค่ะ ศูนย์แปดหนึ่ง สองสามสี่ ห้าหกเจ็ดแปด" |
 | Read-back | "Yes, that's right." | "ใช่ค่ะ ถูกต้อง" |
 
 → INC-1: flood, Asok junction, nobody in danger, so it goes to **police**. Somchai's phone rings.
@@ -93,13 +93,13 @@ It reads the location back and never says help is on the way. It only says which
 
 | Agent asks | English (live demo) | Thai |
 |---|---|---|
-| What happened | "I'm Malee. The water is rising really fast at Asok junction, and an elderly woman is stuck in her car." | "ดิฉันชื่อมาลีค่ะ น้ำขึ้นเร็วมากที่แยกอโศก มีคุณยายติดอยู่ในรถ ออกมาไม่ได้" |
+| What happened | "The water is rising really fast at Asok junction, and an elderly woman is stuck in her car." | "น้ำขึ้นเร็วมากที่แยกอโศกค่ะ มีคุณยายติดอยู่ในรถ ออกมาไม่ได้" |
 | "Are you calling about the flood at Asok junction…?" | "Yes, that's the one." | "ใช่ค่ะ เหตุเดียวกันเลย" |
 | Hurt or in danger | "She can't get out of the car. I don't know if she's hurt." | "คุณยายออกจากรถไม่ได้ค่ะ ไม่รู้ว่าบาดเจ็บหรือเปล่า" |
-| Callback | "089 876 5432." | "ศูนย์แปดเก้า แปดเจ็ดหก ห้าสี่สามสองค่ะ" |
+| Name + callback | "Malee. 089 876 5432." | "มาลีค่ะ ศูนย์แปดเก้า แปดเจ็ดหก ห้าสี่สามสอง" |
 | Read-back | "Yes." | "ใช่ค่ะ" |
 
-→ Linked as report 2 on INC-1: the summary now includes the trapped woman, and nothing is dispatched again. Each caller says their name in their first line. It isn't a field the agent asks for, but it stays in that caller's transcript.
+→ Linked as report 2 on INC-1: the summary now includes the trapped woman, and nothing is dispatched again. Each report keeps its caller's name and what they reported, so the briefing still has caller one's "knee-high".
 
 ---
 
@@ -135,7 +135,7 @@ If the agent doesn't have something, it says "I don't have that information." It
 | From the call | Where it goes |
 |---|---|
 | What happened, where, who is hurt or in danger | Incident fields (type, location, summary, injuries), written by the agent through `report_incident`. They're shown on the ringing phone and the dashboard card, and read in the briefing |
-| Everything each caller said, including their name | That caller's transcript on the incident. The briefing agent reads every transcript; the dashboard shows each one collapsible |
+| Each caller's name, report and words | Stored per caller on the incident (name, what they reported, transcript). The briefing lists them caller by caller; the dashboard shows each transcript collapsible |
 | Callback number | Stored on the incident and kept private |
 | Who asked for the rescue center, and why | "Requested by" on the rescue center line, and the opening of its briefing |
 | Accept with minutes / decline with reason | The agency's status line on the dashboard, and an update to callers still on the line |

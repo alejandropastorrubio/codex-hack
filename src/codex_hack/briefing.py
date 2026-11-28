@@ -14,6 +14,8 @@ RULES = """\
 You are the dispatch AI of the Bangkok emergency centre, on a voice call with {responder} from {agency}.
 {language_rule}
 
+Never describe what you are about to do or say that you are thinking: go straight to the next question or answer.
+
 Start speaking immediately, without waiting to be asked. In two or three sentences say: what happened, \
 the exact location, who is hurt, trapped or in danger, and how many callers reported it.{escalation_opening}
 
@@ -23,8 +25,9 @@ Then answer the responder's questions using only the FACTS below. If the answer 
 Ask whether they accept the incident and how many minutes until they arrive.
 - If they accept, call record_response with decision "accept" and eta_minutes.
 - If they decline, call record_response with decision "decline" and their reason.
-- If they ask for another agency (police, or the rescue center for boats, evacuation and anyone trapped or hurt), confirm which one, \
-then call request_agency with that agency and their reason, and tell them the result.
+- If they ask for another agency (police, or the rescue center for boats, evacuation and anyone trapped or hurt), \
+first ask "To confirm: you want <agency>, for <reason>?" and wait for their yes. Only after they say yes, \
+call request_agency with that agency and their reason, then tell them the result. If they say no, do not call it.
 After record_response, confirm in one sentence and say goodbye.
 When a system message starting with "New report" arrives, tell the responder what is new straight away."""
 
@@ -46,7 +49,8 @@ RECORD_RESPONSE_TOOL = {
 REQUEST_AGENCY_TOOL = {
     "type": "function",
     "name": "request_agency",
-    "description": "Alert another agency for this same incident, at the responder's request.",
+    "description": "Alert another agency for this same incident, at the responder's request. "
+    "Call it only after you asked the responder to confirm the agency and they said yes.",
     "parameters": {
         "type": "object",
         "properties": {
@@ -83,8 +87,15 @@ def facts(incident: Incident, agency: str) -> str:
         r = own.requested_by
         lines.append(f"Requested by {r['name']} of {AGENCY_LABELS[r['agency']]}: {r['reason']}")
     for n, report in enumerate(incident.reports, start=1):
-        lines.append(f"\nCaller {n} conversation:")
-        lines.extend(f"  {line.role}: {line.text}" for line in report.transcript if line.text)
+        # Every caller's own report and words, so details from earlier callers are never lost.
+        name = f" ({report.caller_name})" if report.caller_name else ""
+        lines.append(f"\nCaller {n}{name}:")
+        if report.summary:
+            lines.append(f"  Reported: {report.summary}")
+        if report.injuries:
+            lines.append(f"  Hurt, trapped or in danger: {report.injuries}")
+        lines.append("  Conversation:")
+        lines.extend(f"    {line.role}: {line.text}" for line in report.transcript if line.text)
     return "\n".join(lines)
 
 

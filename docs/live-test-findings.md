@@ -1,5 +1,7 @@
 # Live test findings, 28 Nov 2026
 
+> **Status: all six fixed on branch `bernardo`** (OpenSpec change `fix-live-test-findings`, tests in `tests/test_findings_fixes.py`). Not on `main` yet. A live rerun is still to do.
+
 **What was tested:** the full Asok flow against the real OpenAI Realtime API: caller one → police rung → caller two linked → police briefed → rescue center requested → rescue center accepted with 5 minutes.
 - **Code:** branch `bernardo` = `main` at `ad6b27c` plus the Thai option. The Thai option doesn't change English behaviour.
 - **Settings:** `RING_TIMEOUT_S=180`.

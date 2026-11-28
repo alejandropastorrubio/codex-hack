@@ -88,14 +88,10 @@ TRANSCRIPTION_LANGUAGES: dict[str, list[str]] = {
 }
 
 # Place names that help transcription spell Bangkok locations, in English and Thai script.
-KEYWORDS_EN = [
-    "Bangkok", "Sukhumvit", "Asok", "Silom", "Siam", "Ratchada", "Lat Phrao",
-    "Phaya Thai", "soi", "BTS", "MRT",
-]
-KEYWORDS_TH = [
-    "กรุงเทพ", "สุขุมวิท", "อโศก", "แยกอโศก", "สีลม", "สยาม", "รัชดา", "ลาดพร้าว",
-    "พญาไท", "ซอย", "บีทีเอส", "เอ็มอาร์ที", "แยก",
-]
+# Kept short: a long list biases the model into inserting place names that were never said
+# (a live test turned "Hi, my name is" into "Phaya My name is"). See docs/live-test-findings.md.
+KEYWORDS_EN = ["Bangkok", "Sukhumvit", "Asok", "Asok Montri", "Silom", "Siam", "soi", "BTS", "MRT"]
+KEYWORDS_TH = ["กรุงเทพ", "สุขุมวิท", "อโศก", "แยกอโศก", "อโศกมนตรี", "สีลม", "สยาม", "ซอย", "บีทีเอส", "เอ็มอาร์ที"]
 
 
 def mode(override: str | None = None) -> Mode:

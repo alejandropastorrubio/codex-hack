@@ -89,11 +89,11 @@ sequenceDiagram
     AI->>C2: "The rescue center accepted, about 5 minutes away"
 ```
 
-1. **Intake.** The agent asks what happened, where, whether anyone is hurt or in danger, and a callback number, one question at a time. It reads the location back.
+1. **Intake.** The agent asks what happened, where, whether anyone is hurt or in danger, and the caller's name and callback number, one question at a time. It reads the location back.
 2. **Incident.** As soon as it knows what, where and who is in danger, it calls `report_incident`. The server creates the incident and sends it to one agency: the **rescue center** if anyone is trapped, hurt or needs evacuation (or there is a fire), otherwise **police**.
-3. **Linking.** Each new call sees the open incidents. If the caller confirms it is the same one, the call is added as a further report. Nothing is dispatched again, and two witnesses of the same woman are one woman.
+3. **Linking.** Each new call sees the open incidents. If the caller confirms it is the same one, the call is added as a further report. Nothing is dispatched again, two witnesses of the same woman are one woman, and every caller's own report is kept for the briefing.
 4. **Ring and briefing.** Every on-duty responder of that agency is rung; the first to answer takes it. A briefing agent speaks first, answers only from the incident and the callers' transcripts, and says "I don't have that information" otherwise.
-5. **Escalation.** A responder can ask for the other agency. The agent confirms which one, and the server records who asked and why before ringing it.
+5. **Escalation.** A responder can ask for the other agency. The agent asks "To confirm: you want …?" and acts only on a yes; the server records who asked and why before ringing it.
 6. **Closing the loop.** Accept (with the minutes the responder said) or decline (with the reason) shows on the dashboard and is told to every caller still on the line.
 
 ### Assignment status

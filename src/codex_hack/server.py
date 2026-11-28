@@ -33,6 +33,7 @@ class IncidentReport(BaseModel):
     summary: str
     injuries: str = "unknown"
     callback_number: str | None = None
+    caller_name: str | None = None
     same_incident_id: str | None = None
 
 
@@ -101,11 +102,12 @@ def create_app(
             report = IncidentReport(**args)
         except ValidationError as exc:
             return {"error": f"Invalid arguments: {exc.errors()[0]['msg']}. Fix them and call again."}
-        details = {"summary": report.summary, "injuries": report.injuries, "callback_number": report.callback_number}
+        details = {"summary": report.summary, "injuries": report.injuries, "callback_number": report.callback_number,
+                   "caller_name": (report.caller_name or "").strip()[:60] or None}
 
         existing = store.report_for_call(call_id)
         if existing:
-            incident = store.update_details(existing[0].id, **details)
+            incident = store.update_report(call_id, **details)
             return {"status": "updated", "incident_id": incident.id,
                     "instruction": "Details added. Carry on with the caller."}
 
