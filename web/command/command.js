@@ -4,7 +4,7 @@
    Left: the calls reaching this desk, classified from what the caller says.
    Right: the situation, distilled from those calls into a few key points.
    Map: every call in Bangkok on a lettered survey grid.
-   Data: a simulated replay (scenario.json) and, when the FloodLink server runs, its live event stream. */
+   Data: a simulated snapshot (scenario.json) and, when the FloodLink server runs, its live event stream. */
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -16,8 +16,6 @@ const COLS = "ABCDEFGHJKLMNPQRSTUV"; // survey grids skip I and O
 // FloodLink has two agencies (incidents.py AGENCY_LABELS): police 191 and the rescue center 199, which also handles fire.
 const AGENCY = {police: "Police 191", rescue: "Rescue center 199"};
 const AGENCY_SHORT = {police: "Police", rescue: "Rescue center"};
-// Replay speed for testers: ?speed=4 runs the two-minute replay in 30 s. Live mode ignores it.
-const SPEED = Math.min(20, Math.max(0.25, Number(params.get("speed")) || 1));
 // Live is the default: the page waits for real calls from the naga server. The simulated demo runs only on request (?mode=replay).
 // GitHub Pages has no naga server, so there the simulated data is the default and ?mode=live asks for the live screen.
 const STATIC_SITE = location.hostname.endsWith("github.io");
@@ -113,7 +111,7 @@ function cellBounds(ref) {
 }
 
 /* ---------------- what the caller said ---------------- */
-// Replay lines appear when the caller has finished saying them (reveal is set by startReplay, scaled by ?speed).
+// A simulated desk call shows the lines said by now (all of them in the snapshot, whose calls are over).
 function visibleLines(c) {
   if (c.source === "sim" && c.focus) return (c.transcript || []).filter((l) => (l.reveal ?? c.time + (l.show ?? l.t1) * 1000) <= now());
   return c.transcript || [];
@@ -261,49 +259,28 @@ function addCall(call, announce) {
   }
 }
 
-function applyUpdate(update) {
+function applyUpdate(update, at) {
   const inc = state.incidents[update.incident] ||= {title: update.incident, agencies: []};
   let line = inc.agencies.find((a) => a.agency === update.agency);
   if (!line) inc.agencies.push(line = {agency: update.agency, history: []});
   for (const key of ["status", "name", "eta", "reason", "requested_by", "transcript"]) if (key in update) line[key] = update[key];
   line.history ||= [];
-  if (update.status && update.status !== line.history.at(-1)?.status) line.history.push({status: update.status, at: now()});
+  if (update.status && update.status !== line.history.at(-1)?.status) line.history.push({status: update.status, at: at ?? now()});
 }
 
-// Replay of scenario.json. Times are seconds after load, divided by ?speed. Desk calls and their incident stop once the live feed is up.
-function startReplay(scenario) {
+// Simulated data: scenario.json shown as a still snapshot taken just after its last event. Every call has been taken and
+// every agency update applied, so the page opens with everything on the map and nothing plays, moves the camera or rings.
+// The scenario's times (seconds from its start) are placed in the past; a responder's estimate still counts down in real time.
+function loadSnapshot(scenario) {
   state.grid = scenario.grid;
   state.incidents = structuredClone(scenario.incidents);
   state.onDuty = structuredClone(scenario.on_duty || []);
-  const ms = (s) => (s * 1000) / SPEED;
   state.replayDesk = new Set(scenario.calls.filter((c) => c.focus).map((c) => c.incident));
-  const replaying = () => state.feed === "replay";
-  for (const raw of scenario.calls) {
-    const call = {...raw, source: "sim"};
-    if (!raw.live) { call.time = state.t0 + raw.at * 60_000; addCall(call); continue; }
-    const at = ms(raw.at);
-    call.time = state.t0 + at;
-    if (call.focus) {
-      call.transcript = raw.transcript.map((l) => ({...l, reveal: call.time + ms(l.show ?? l.t1)}));
-      call.endsAt = call.time + ms(raw.live_for ?? raw.duration);
-    }
-    setTimeout(() => {
-      if (call.focus && !replaying()) return;
-      addCall(call, true);
-      if (call.focus && !state.userSelected) state.selectedId = call.id;
-      render();
-      if (call.focus) flyToFocus(call.incident);
-    }, at);
-    if (call.focus) {
-      for (const line of call.transcript) setTimeout(() => { if (replaying() && state.byId.has(call.id)) render(); }, line.reveal - state.t0 + 30);
-      setTimeout(() => { if (replaying() && state.byId.has(call.id)) render(); }, call.endsAt - state.t0 + 50);
-    }
-  }
-  for (const update of scenario.updates) setTimeout(() => {
-    if (state.replayDesk.has(update.incident) && !replaying()) return;
-    applyUpdate(update);
-    render();
-  }, ms(update.at));
+  const live = scenario.calls.filter((c) => c.live);
+  const end = Math.max(...live.map((c) => c.at + (c.live_for ?? c.duration)), ...scenario.updates.map((u) => u.at)) + 5;
+  const past = (s) => state.t0 - (end - s) * 1000;
+  for (const raw of scenario.calls) addCall({...raw, source: "sim", time: raw.live ? past(raw.at) : state.t0 + raw.at * 60_000});
+  for (const update of [...scenario.updates].sort((a, b) => a.at - b.at)) applyUpdate(update, past(update.at));
 }
 
 function connectLive() {
@@ -417,7 +394,7 @@ const FEED_LABEL = {live: "Live", "live-lost": "Reconnecting…", connecting: "C
 function setFeed(feed) {
   state.feed = feed;
   $("feed-status").dataset.feed = feed === "live-lost" ? "lost" : feed;
-  $("feed-label").textContent = FEED_LABEL[feed] || (SPEED !== 1 ? `Replay ×${SPEED}` : "Replay");
+  $("feed-label").textContent = FEED_LABEL[feed] || "Simulated";
 }
 
 /* ---------------- derived ---------------- */
@@ -683,7 +660,7 @@ function responseSteps(id, f) {
     else if (escalation.status === "no_unit") done.push({state: "bad", b: `Nobody on duty at the ${name.toLowerCase()}`, s: "Nobody was rung", t: at(escalation, "no_unit")});
     else if (escalation.status === "accepted") {
       const acceptedAt = at(escalation, "accepted");
-      const due = acceptedAt && escalation.eta != null ? acceptedAt + (escalation.eta * 60_000) / (state.feed === "replay" ? SPEED : 1) : null;
+      const due = acceptedAt && escalation.eta != null ? acceptedAt + escalation.eta * 60_000 : null;
       done.push({state: "done", b: `${name} on the way`, s: [escalation.name, eta(escalation)].filter(Boolean).join(" · "), t: acceptedAt, key: true, due});
     }
     else pending.push({state: "now", b: escalation.status === "in_briefing" ? `${name} being briefed` : `${name} answering`, s: escalation.status === "in_briefing" ? escalation.name || "" : "Phone ringing"});
@@ -1138,7 +1115,9 @@ function frame([[w, s], [e, n]], {maxZoom = 16, duration = 900, ease = false} = 
 
 function initMap() {
   map = new maplibregl.Map({
-    container: "map", style: STYLES[state.theme], center: [100.55, 13.75], zoom: reduceMotion ? 10.4 : 1.7,
+    container: "map", style: STYLES[state.theme],
+    // Simulated data opens straight on Asok (no globe flight); live opens on the globe and flies in when a call arrives.
+    center: MODE === "replay" ? [100.5585, 13.7315] : [100.55, 13.75], zoom: MODE === "replay" ? 14.4 : reduceMotion ? 10.4 : 1.7,
     minZoom: 1, maxZoom: 17, attributionControl: {compact: true}, dragRotate: false, pitchWithRotate: false,
   });
   map.touchZoomRotate.disableRotation();
@@ -1152,6 +1131,8 @@ function initMap() {
     renderMap();
     if (first) {
       first = false;
+      // Simulated data: a still view of the main incident, its stations and the rescue route. Nothing moves the camera after.
+      if (MODE === "replay") { if (typeof fleet !== "undefined") fleet.init().then(() => fleet.overview()); else fitCity(0); return; }
       if (typeof fleet !== "undefined") fleet.init();
       const focus = focusCalls()[0];
       if (focus || reduceMotion) { if (focus) flyToFocus(focus.incident); else fitCity(0); }
@@ -1358,7 +1339,7 @@ function wire() {
     if (b.dataset.mode === MODE) return;
     const next = new URLSearchParams(location.search);
     if (b.dataset.mode === "replay") next.set("mode", "replay");
-    else { next.delete("mode"); next.delete("feed"); next.delete("speed"); if (STATIC_SITE) next.set("mode", "live"); }
+    else { next.delete("mode"); next.delete("feed"); if (STATIC_SITE) next.set("mode", "live"); }
     location.search = next.toString();
   });
   document.addEventListener("keydown", (e) => {
@@ -1396,13 +1377,16 @@ async function main() {
   const restart = $("restart");
   restart.title = MODE === "live" ? "Start a new run: clear every call and incident" : "Restart the simulation";
   restart.setAttribute("aria-label", restart.title);
+  // The snapshot has nothing to restart and makes no sound.
+  restart.hidden = MODE !== "live";
+  $("sound").hidden = MODE !== "live";
   setFeed(MODE === "replay" ? "replay" : "connecting");
   try {
     // The scenario file also holds the map grid, so live mode loads it too, without playing any simulated call.
     const res = await fetch("scenario.json", {cache: "no-store"});
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const scenario = await res.json();
-    if (MODE === "replay") startReplay(scenario);
+    if (MODE === "replay") loadSnapshot(scenario);
     else { state.grid = scenario.grid; state.onDuty = []; }
   } catch {
     $("situation-body").innerHTML = '<p class="fine">The scenario could not load. Run scripts/build_command_scenario.py and serve the web folder over HTTP.</p>';

@@ -509,8 +509,12 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 }
 .beacon-kind { font: 700 .66rem/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--tone); }
 .beacon-name { font: 700 .92rem/1.25 var(--sans); color: var(--text); }
-.beacon-status { display: inline-flex; align-items: center; gap: .35rem; font: 600 .78rem/1.3 var(--sans); color: var(--text-2); }
-.beacon-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+/* The status never runs wide: at most two short lines under the name. */
+.beacon-status {
+  max-width: 11.5rem; white-space: normal; text-wrap: balance; font: 600 .78rem/1.3 var(--sans); color: var(--text-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.beacon-status::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: .35rem; vertical-align: .08em; border-radius: 50%; background: var(--tone); }
 .beacon[data-mode="alert"] .beacon-status::before, .beacon[data-mode="talk"] .beacon-status::before { animation: breathe 1s infinite; }
 .beacon[data-mode="alert"] .beacon-status { color: var(--tone); }
 @keyframes tag-in { from { transform: translate(-50%, -6px); opacity: 0; } }
