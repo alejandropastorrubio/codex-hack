@@ -2,6 +2,8 @@
 
 Rehearsal script for the flow in [floodlink-context.md §3](floodlink-context.md) and the code on `main` (`agent.py`, `briefing.py`, `server.py`). **Everything is simulated:** fictional callers and victims, teammates as responders, no real emergency number is ever dialled.
 
+Ryan (Microsoft `en-GB-RyanNeural`) is the English narrator for the [edited hackathon video](demo-video-script.md).
+
 > **Three roles: callers, police (191) and the rescue center (199).** The rescue center handles rescue *and* fire. There is no separate fire or ambulance page.
 >
 > **Every incident goes to police first.** Police decides: accept, decline, or pass it to the rescue center. The agent acts on that straight away, without asking police to confirm, and the server records who passed it on and why.
