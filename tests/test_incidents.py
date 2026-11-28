@@ -13,7 +13,7 @@ def make_store():
 def flood(store, call_id="rtc_a"):
     return store.create(
         call_id=call_id, type="flood", location="Asok junction, Sukhumvit",
-        summary="Road flooded knee-high, cars stalling.", injuries="None", callback_number="0812345678",
+        summary="Road flooded knee-high, cars stalling.", injuries="None",
     )
 
 
@@ -46,13 +46,12 @@ def test_linked_report_merges_details_and_adds_no_assignment():
     store.add_assignment(incident.id, "police", "ringing")
     store.link_report(
         incident.id, call_id="rtc_b", summary="Water rising, elderly woman stuck in her car.",
-        injuries="Elderly woman trapped in car", callback_number="0899999999",
+        injuries="Elderly woman trapped in car",
     )
     assert len(incident.reports) == 2
     assert [a.agency for a in incident.assignments] == ["police"]
     assert incident.summary.startswith("Water rising")
     assert incident.location == "Asok junction, Sukhumvit"
-    assert incident.callback_numbers == ["0812345678", "0899999999"]
 
 
 def test_linking_the_same_call_twice_adds_one_report():

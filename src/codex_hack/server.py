@@ -16,28 +16,45 @@ from codex_hack import agent
 from codex_hack.briefing import briefing_session_config
 from codex_hack.dispatch import Dispatcher
 from codex_hack.events import Broadcaster
-from codex_hack.incidents import AGENCIES, AGENCY_LABELS, Assignment, Incident, IncidentStore, NotRinging
+from codex_hack.incidents import (
+    AGENCIES, AGENCY_LABELS, Assignment, Incident, IncidentStore, NotRinging, minutes_since, now,
+)
 from codex_hack.sideband import CallSession, Connect
 
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 SETUP_FAILED = {"error": "The voice service could not set up the call."}
+FIRST_AGENCY = "police"
 
 log = logging.getLogger("codex_hack")
 
 
 class IncidentReport(BaseModel):
     incident_type: Literal["flood", "fire", "medical", "crime", "traffic", "other"] = "other"
-    agency: Literal["police", "rescue"]
     location: str
     summary: str
     injuries: str = "unknown"
-    callback_number: str | None = None
     same_incident_id: str | None = None
 
 
 def _call_id(answer) -> str | None:
     location = answer.response.headers.get("location", "")
     return location.rstrip("/").rsplit("/", 1)[-1] or None
+
+
+def on_the_way(incident: Incident) -> str | None:
+    """For a repeat caller: who accepted, and the time left on the arrival time they gave."""
+    parts = []
+    for a in incident.assignments:
+        if a.status != "accepted":
+            continue
+        who = f"{a.responder} from {AGENCY_LABELS[a.agency]}" if a.responder else AGENCY_LABELS[a.agency]
+        if a.eta_minutes is None or not a.accepted_at:
+            parts.append(f"{who} is already on the way")
+            continue
+        left = a.eta_minutes - minutes_since(a.accepted_at)
+        when = f"should arrive in about {left} minute{'' if left == 1 else 's'}" if left > 0 else "should be arriving about now"
+        parts.append(f"{who} is already on the way and {when}")
+    return "; ".join(parts) or None
 
 
 def create_app(
@@ -94,13 +111,20 @@ def create_app(
             report = IncidentReport(**args)
         except ValidationError as exc:
             return {"error": f"Invalid arguments: {exc.errors()[0]['msg']}. Fix them and call again."}
-        details = {"summary": report.summary, "injuries": report.injuries, "callback_number": report.callback_number}
+        details = {"summary": report.summary, "injuries": report.injuries}
 
         existing = store.report_for_call(call_id)
         if existing:
-            incident = store.update_details(existing[0].id, **details)
+            incident = existing[0]
+            # Only the caller who created the incident can correct where it is.
+            created_it = incident.reports[0].call_id == call_id
+            new = report.location.strip()
+            moved = new if created_it and new.casefold() != incident.location.casefold() else None
+            incident = store.update_details(incident.id, location=moved, **details)
+            if moved:
+                await tell_briefings(incident, f"Location corrected by the caller: {moved}. Tell the responder now.")
             return {"status": "updated", "incident_id": incident.id,
-                    "instruction": "Details added. Carry on with the caller."}
+                    "instruction": "Recorded. Acknowledge in a few words without reading anything back."}
 
         target = store.get(report.same_incident_id or "")
         if target:
@@ -110,33 +134,43 @@ def create_app(
                 f"New report from another caller: {report.summary} Hurt or trapped: {report.injuries}. "
                 "Tell the responder now.",
             )
+            coming = on_the_way(incident)
+            instruction = (
+                f"Tell the caller {coming}, and that their details were added to the incident."
+                if coming else
+                "Tell the caller help is already being arranged for this incident and their details were passed on."
+            )
             return {
                 "status": "linked", "incident_id": incident.id,
                 "agencies": [{"agency": AGENCY_LABELS[a.agency], "status": a.status} for a in incident.assignments],
-                "instruction": "Tell the caller help is already being arranged for this incident and their "
-                "details were passed on. Ask them to stay on the line.",
+                "instruction": f"{instruction} Ask them to stay on the line. Do not read the location back.",
             }
 
         incident = store.create(call_id=call_id, type=report.incident_type, location=report.location, **details)
-        assignment, _ = dispatcher.dispatch(incident.id, report.agency)
-        label = AGENCY_LABELS[report.agency]
+        # Every new incident goes to police first; only a responder brings in the rescue center.
+        assignment, _ = dispatcher.dispatch(incident.id, FIRST_AGENCY)
+        label = AGENCY_LABELS[FIRST_AGENCY]
+        read_back = f"In one or two sentences, read back the {report.incident_type} at {incident.location}"
         if assignment.status == "no_unit":
             return {"status": "no_unit", "incident_id": incident.id, "agency": label,
-                    "instruction": "No unit is on duty. Tell the caller a dispatcher will follow up, "
-                    "and ask them to stay on the line."}
+                    "instruction": f"{read_back}, say no unit is on duty and a dispatcher will follow up, "
+                    "and ask the caller to stay on the line."}
         return {"status": "dispatched", "incident_id": incident.id, "agency": label,
-                "responders_on_duty": broadcaster.on_duty(report.agency),
-                "instruction": f"Tell the caller {label} is being alerted and ask them to stay on the line. "
+                "responders_on_duty": broadcaster.on_duty(FIRST_AGENCY),
+                "instruction": f"{read_back}, say {label} is being alerted, and ask the caller to stay on the line. "
                 "Nobody has accepted yet: do not say anyone is on the way."}
 
     async def record_response(call_id: str, args: dict) -> dict:
         incident, agency = store.incident_for_call(call_id)
         label = AGENCY_LABELS[agency]
         assignment = incident.assignment(agency)
+        if assignment.status == "handed_over":
+            return {"recorded": False, "instruction": f"This responder already passed the incident to "
+                    f"{AGENCY_LABELS[assignment.handed_to]}. Say goodbye."}
         if args.get("decision") == "accept":
             eta = args.get("eta_minutes")
             eta = int(eta) if isinstance(eta, (int, float, str)) and str(eta).isdigit() else None
-            store.update_assignment(incident.id, agency, status="accepted", eta_minutes=eta)
+            store.update_assignment(incident.id, agency, status="accepted", eta_minutes=eta, accepted_at=now())
             about = f" and will arrive in about {eta} minutes" if eta else ""
             await tell_callers(incident, f"Dispatch update: {label} accepted. {assignment.responder} is on the way{about}. "
                                "Tell the caller now.")
@@ -145,25 +179,38 @@ def create_app(
             await tell_callers(incident, f"Dispatch update: {label} could not take it. A dispatcher is arranging "
                                "another unit. Tell the caller now.")
         return {"recorded": True, "decision": args.get("decision"),
-                "instruction": "Confirm in one sentence and say goodbye."}
+                "instruction": "In one sentence, state the decision and arrival time, then say goodbye."}
 
     async def request_agency(call_id: str, args: dict) -> dict:
         incident, from_agency = store.incident_for_call(call_id)
         target = args.get("agency")
         if target not in AGENCIES:
             return {"error": "agency must be police or rescue."}
+        hand_over = args.get("hand_over") is True
+        label = AGENCY_LABELS[target]
         existing = incident.assignment(target)
         if existing:
-            return {"already_dispatched": True, "agency": AGENCY_LABELS[target], "status": existing.status,
+            if hand_over and existing.status not in {"declined", "unanswered", "no_unit"}:
+                store.update_assignment(incident.id, from_agency, status="handed_over", handed_to=target)
+                return {"already_dispatched": True, "handed_over": True, "agency": label, "status": existing.status,
+                        "instruction": f"Tell the responder {label} is already on it and has the incident now, "
+                        "then say goodbye."}
+            return {"already_dispatched": True, "agency": label, "status": existing.status,
                     "responder": existing.responder, "eta_minutes": existing.eta_minutes,
                     "instruction": "Tell the responder this agency is already on it, with its status."}
         requested_by = {"name": incident.assignment(from_agency).responder, "agency": from_agency,
                         "reason": args.get("reason") or ""}
         assignment, _ = dispatcher.dispatch(incident.id, target, requested_by)
-        return {"dispatched": assignment.status == "ringing", "agency": AGENCY_LABELS[target],
-                "status": assignment.status,
-                "instruction": "Tell the responder the agency is being alerted." if assignment.status == "ringing"
-                else "Tell the responder no unit of that agency is on duty right now."}
+        if assignment.status != "ringing":
+            return {"dispatched": False, "agency": label, "status": assignment.status,
+                    "instruction": "Tell the responder no unit of that agency is on duty right now."}
+        if hand_over:
+            store.update_assignment(incident.id, from_agency, status="handed_over", handed_to=target)
+            return {"dispatched": True, "handed_over": True, "agency": label, "status": assignment.status,
+                    "instruction": f"Tell the responder {label} is being alerted and has the incident now, "
+                    "then say goodbye."}
+        return {"dispatched": True, "agency": label, "status": assignment.status,
+                "instruction": "Tell the responder the agency is being alerted."}
 
     # Sessions
 
@@ -171,7 +218,13 @@ def create_app(
         sessions.pop(call_id, None)
         found = store.incident_for_call(call_id)
         if found and found[1] and found[0].assignment(found[1]).status == "in_briefing":
-            dispatcher.release(found[0].id, found[1])  # hung up before deciding: ring again
+            incident, agency = found
+            asked = next((a.agency for a in incident.assignments
+                          if a.requested_by and a.requested_by.get("agency") == agency), None)
+            if asked:  # asked for another agency and left undecided: that is a handover
+                store.update_assignment(incident.id, agency, status="handed_over", handed_to=asked)
+            else:
+                dispatcher.release(incident.id, agency)  # hung up before deciding: ring again
         store.mark_disconnected(call_id)
 
     def start_session(call_id: str, input_role: str, tools: dict) -> None:

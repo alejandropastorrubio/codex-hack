@@ -32,22 +32,26 @@ The system MUST NOT send the OpenAI API key, or any credential that grants gener
 - **THEN** no page, script or response delivered to the browser contains the OpenAI API key
 
 ### Requirement: Agent collects the emergency report
-The agent SHALL speak English, ask one short question at a time, and find out what happened, the exact location, whether anyone is hurt and a callback number.
+The agent SHALL speak English, ask one short question at a time, and find out what happened, the exact location and whether anyone is hurt. It SHALL NOT ask for a callback number.
 
 #### Scenario: Caller reports a fire
 - **WHEN** the caller says there is a fire in a building
-- **THEN** the agent asks for the location, injuries and callback number it does not have yet, one at a time
+- **THEN** the agent asks for the location and injuries it does not have yet, one at a time
 
 #### Scenario: Vague location
 - **WHEN** the caller gives a location without a street, soi, BTS or MRT station, or landmark
 - **THEN** the agent asks for one of those before moving on
 
-### Requirement: Agent confirms the location
-The agent SHALL read the location back to the caller and ask for confirmation before closing the conversation.
+### Requirement: Agent reads the report back once
+The agent SHALL NOT repeat the caller's answers or ask the caller to confirm them while it collects the report. It SHALL read back what happened and the location once, in one sentence, when it has what happened, the location and injuries.
 
-#### Scenario: Location read back
-- **WHEN** the agent has what happened, the location, injuries and a callback number
-- **THEN** the agent repeats the location and asks the caller to confirm it
+#### Scenario: No repetition between questions
+- **WHEN** the caller gives the location
+- **THEN** the agent asks the next missing question without repeating the location or asking whether it is right
+
+#### Scenario: Single read-back
+- **WHEN** the agent has what happened, the location and injuries
+- **THEN** the agent reads back what happened and the location in one sentence, and does not read them back again later in the call
 
 ### Requirement: Caller can interrupt the agent
 The system SHALL stop the agent's speech when the caller starts talking.

@@ -43,11 +43,15 @@ If no responder of a dispatched agency answers within 90 seconds, the system SHA
 - **THEN** all rescue center pages for that incident stop ringing and the rescue center assignment is unanswered
 
 ### Requirement: Responder is briefed by voice
-Answering SHALL start a two-way voice conversation with a briefing agent that speaks first and states the incident type, location, injuries, and, for an escalation, who requested it and why.
+Answering SHALL start a two-way voice conversation with a briefing agent that speaks first and states the incident type, location, injuries, and, for an escalation, who requested it and why. The opening SHALL end by asking whether the responder accepts and how many minutes until they arrive. For police, when the facts show someone trapped, hurt or in danger, or a fire, the opening SHALL instead recommend the rescue center and ask whether police takes it or passes it on; the decision stays with police. The agent SHALL NOT repeat the responder's words back or ask them to confirm what they said.
 
 #### Scenario: Police briefing
 - **WHEN** the police responder answers the Asok junction flood incident with two reports
 - **THEN** the agent says, without being asked, that Asok junction is flooded, an elderly woman is stuck in her car, and two callers reported it
+
+#### Scenario: Police briefing recommends the rescue center
+- **WHEN** the police responder answers an incident where a caller reported a person trapped, hurt or in danger, or a fire
+- **THEN** the agent's opening ends by asking whether police takes it or the agent should pass it to the rescue center, and the agent rings the rescue center only if police chooses that
 
 #### Scenario: Escalation briefing
 - **WHEN** the rescue center responder answers a dispatch requested by police responder Somchai
@@ -72,30 +76,42 @@ When a report is linked to an incident during a briefing, the briefing agent SHA
 - **THEN** the briefing agent tells the police responder that a new report says the water has reached the car windows
 
 ### Requirement: Responder's decision is recorded
-The briefing agent SHALL ask the responder to accept or decline. An acceptance SHALL record an arrival time in minutes. A decline SHALL record the reason if given.
+The briefing agent SHALL ask the responder to accept or decline. An acceptance SHALL record an arrival time in minutes. A decline SHALL record the reason if given. Saying they are going counts as accepting. After recording, the agent SHALL state the decision and arrival time in one sentence and say goodbye.
 
 #### Scenario: Accept with arrival time
 - **WHEN** the rescue center responder says "We'll bring a boat, five minutes"
-- **THEN** the rescue center assignment is accepted, with the responder's name and an arrival time of 5 minutes
+- **THEN** the rescue center assignment is accepted, with the responder's name and an arrival time of 5 minutes, and the agent does not ask whether they accept
 
 #### Scenario: Decline
 - **WHEN** a responder says they cannot take it because they are on another call
 - **THEN** their agency's assignment is declined, with that reason
 
 #### Scenario: Hang-up before deciding
-- **WHEN** a responder ends the briefing call before accepting or declining
+- **WHEN** a responder ends the briefing call before accepting or declining, and did not request another agency
 - **THEN** their agency's assignment goes back to ringing, so a responder of that agency can answer again
 
 ### Requirement: Responder can request another agency
-When a responder asks for another agency during a briefing, the briefing agent SHALL confirm the agency, and the system SHALL dispatch that agency to the same incident with the responder's name and reason. The requesting responder's own assignment SHALL stay as it is. An agency already dispatched to the incident SHALL NOT be dispatched again.
+When a responder asks for another agency during a briefing, the briefing agent SHALL request it straight away, without asking the responder to confirm, and SHALL tell the responder which agency it alerted. The system SHALL dispatch that agency to the same incident with the responder's name and reason. Unless they hand it over, the requesting responder's own assignment SHALL stay as it is. An agency already dispatched to the incident SHALL NOT be dispatched again.
 
 #### Scenario: Police asks for the rescue center
 - **WHEN** the police responder says "she's trapped, we need a rescue boat, call the rescue center"
-- **THEN** the agent confirms it is calling the rescue center, and on-duty rescue center responders are rung for the same incident
+- **THEN** on-duty rescue center responders are rung for the same incident, and the agent tells the police responder it alerted the rescue center without first asking them to confirm
 
 #### Scenario: Agency already dispatched
 - **WHEN** a responder asks for the rescue center and it is already dispatched to the incident
 - **THEN** no new ring starts and the agent tells the responder the rescue center is already on it, with its current status
+
+### Requirement: Responder can hand the incident over
+When a responder hands the incident to another agency instead of taking it, the system SHALL dispatch that agency and mark the responder's assignment handed over to it. A handed-over assignment SHALL NOT ring again and SHALL NOT be recorded as declined. A responder who requests another agency and ends the call without deciding SHALL be treated as handing over.
+
+#### Scenario: Police hands the incident to the rescue center
+- **WHEN** the police responder says "this needs the rescue center, pass it to them"
+- **THEN** on-duty rescue center responders are rung, the police assignment shows handed over to the rescue center, the agent says goodbye, and police is not rung again when the call ends
+- **AND** the rescue center briefing opens with the police responder's name and that police passed the incident to them
+
+#### Scenario: Hang-up after requesting another agency
+- **WHEN** a responder requests another agency and ends the briefing call without accepting or declining
+- **THEN** their agency's assignment is handed over to that agency and does not ring again
 
 ### Requirement: API key stays on the server for responders
 The system MUST NOT send the OpenAI API key, or any credential that grants general API access, to the officer page.
