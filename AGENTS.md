@@ -1,0 +1,35 @@
+# AGENTS.md
+
+Rules for every coding agent in this repo (Codex, Claude Code, others). Read this first.
+
+## Spec-driven workflow (OpenSpec)
+
+This repo uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) (CLI pinned to 2.0.0: `npm i -g @fission-ai/openspec@2.0.0`).
+
+- `openspec/specs/<capability>/spec.md` is the source of truth for what the system does **today**. Read the relevant specs before touching code.
+- `openspec/changes/<change-id>/` holds work in progress: `proposal.md` (why, what, out of scope), `design.md` (how), `tasks.md` (checklist), and `specs/` (the delta to the main specs).
+- `openspec/changes/archive/` holds finished changes.
+- `openspec/config.yaml` holds the project context and artifact rules. Follow them.
+
+The loop:
+
+1. **Propose**: `openspec-propose` skill (`$openspec-propose` in Codex, `/openspec-propose` in Claude Code). Planning only, no code.
+2. **Apply**: `openspec-apply-change` works through `tasks.md`, ticking boxes as it goes.
+3. **Archive**: `openspec-archive-change` merges the spec delta into `openspec/specs/` and moves the change to `archive/`.
+
+Other skills: `openspec-explore` (think before proposing), `openspec-update-change`, `openspec-sync-specs`. Skills live in `.agents/skills/` (Claude Code reads them via symlinks in `.claude/skills/`).
+
+## Rules
+
+- No feature code without a change folder. Bug fixes under ~20 lines and typos are exempt.
+- One agent per change. Before starting, run `openspec list` and pick a change no one else is applying.
+- Do not edit another change's files or `openspec/specs/` directly; specs only change through archive.
+- If the code and a spec disagree, stop and say so. Do not silently change either.
+- Run `openspec validate --all` before committing spec or change files.
+
+## Project
+
+- Python 3.12, uv, package in `src/codex_hack/`. Run with `uv run`. Tests: `uv run pytest`.
+- Front end in `web/`, scripts in `scripts/`, replay data in `fixtures/`, demo media in `demo/` (mp4 via Git LFS).
+- Secrets only in `.env` (git-ignored). Add new keys to `.env.example` with an empty value.
+- Commit small, one change per commit where possible, message prefixed with the change id.
