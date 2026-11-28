@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naga versions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&display=swap">
+<style>
+  :root { --ink: #121820; --paper: #f6f5f2; --line: #d6d4cf; --muted: #5f6672; --night: #0a0c10; --night-line: #1f2632; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1240px; margin: 0 auto; padding: 56px 32px 80px; }
+  h1 { margin: 0 0 6px; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .lede { margin: 0 0 36px; color: var(--muted); max-width: 70ch; }
+  .switch { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: #e9e7e2; margin-bottom: 28px; }
+  .switch button { border: 0; background: none; font: inherit; font-size: 14px; padding: 6px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+  .sheet { border-top: 1px solid var(--line); }
+  .head, .row { display: grid; grid-template-columns: 210px 1fr 200px; align-items: center; gap: 32px; border-bottom: 1px solid var(--line); }
+  .head { padding: 12px 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .row { padding: 30px 0; }
+  .dir { display: flex; gap: 16px; align-items: baseline; }
+  .dir .n { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .dir b { font-size: 19px; font-weight: 700; display: block; }
+  .dir small { color: var(--muted); font-size: 13px; }
+  .big img { height: 104px; width: auto; display: block; }
+  .hdr img { height: 24px; width: auto; display: block; }
+
+  body.dark { background: var(--night); color: #eef2f7; --line: var(--night-line); --muted: #7d8899; }
+  body.dark .switch { background: #151b24; }
+  body.dark .switch button[aria-pressed="true"] { background: #eef2f7; color: var(--night); }
+
+  h2 { margin: 64px 0 18px; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 24px; }
+  .icon { display: flex; flex-direction: column; gap: 12px; }
+  .icon .big img { width: 100%; height: auto; }
+  .icon .row2 { display: flex; align-items: flex-end; gap: 12px; }
+  .icon .row2 img:nth-child(1) { width: 32px; } .icon .row2 img:nth-child(2) { width: 16px; }
+  .icon p { margin: 0; font-size: 13.5px; }
+  .icon p small { display: block; color: var(--muted); }
+
+  .tabs { margin-top: 40px; display: flex; gap: 2px; background: #202124; border-radius: 12px 12px 0 0; padding: 8px 8px 0; flex-wrap: wrap; }
+  .tab { display: flex; align-items: center; gap: 8px; background: #35363a; color: #e8eaed; border-radius: 10px 10px 0 0; padding: 9px 14px; font: 12.5px system-ui, sans-serif; }
+  .tab img { width: 16px; height: 16px; }
+
+  @media (max-width: 860px) {
+    main { padding: 32px 16px 56px; }
+    .head { display: none; }
+    .row { grid-template-columns: 1fr; gap: 14px; }
+    .big img { height: auto; width: 100%; max-width: 420px; }
+    .icons { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>naga · versions</h1>
+  <p class="lede">Outlined from Space Mono Bold, the same way as <code>marx-logo.svg</code>, at the same scale, so naga and marx share an x-height. Each row is a real SVG file in <code>web/img/brand/versions/</code>.</p>
+  <div class="switch"><button data-t="light" aria-pressed="true">Paper</button><button data-t="dark" aria-pressed="false">App dark</button></div>
+
+  <div class="sheet" id="sheet">
+    <div class="head"><span>Version</span><span>Logo</span><span>Header · 24 px</span></div>
+  </div>
+
+  <h2>Icons</h2>
+  <div class="icons" id="icons"></div>
+  <div class="tabs" id="tabs"></div>
+</main>
+<script>
+const W = [
+  ['w1-marx', 'Marx', 'Same spacing as marx'],
+  ['w2-compact', 'Compact', 'Tighter, letters nearly touch'],
+  ['w3-mono', 'Mono', 'The font as designed'],
+  ['w4-open', 'Open', 'More air between letters'],
+  ['w5-stop', 'Full stop', 'A water-blue full stop'],
+  ['w6-caps', 'Caps', 'Uppercase'],
+];
+const M = [
+  ['m1-ink', 'Ink', 'Like the marx colours'],
+  ['m2-water', 'Water', 'The app’s blue'],
+  ['m3-snow', 'Snow', 'Light tile for dark pages'],
+  ['m4-ring', 'Outline', 'Letter in a thin frame'],
+  ['m5-na', 'na', 'Two letters'],
+  ['m6-stop', 'n.', 'Matches the full stop logo'],
+];
+let theme = 'light';
+try { theme = localStorage.getItem('naga-theme') || 'light'; } catch {}
+function render() {
+  document.body.classList.toggle('dark', theme === 'dark');
+  document.querySelectorAll('.switch button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === theme));
+  const sfx = theme === 'dark' ? '-white' : '';
+  const sheet = document.getElementById('sheet');
+  sheet.querySelectorAll('.row').forEach(r => r.remove());
+  W.forEach(([f, name, note], i) => sheet.insertAdjacentHTML('beforeend', `
+    <div class="row">
+      <div class="dir"><span class="n">0${i + 1}</span><span><b>${name}</b><small>${note}</small></span></div>
+      <div class="big"><img src="versions/${f}${sfx}.svg" alt="naga, ${name}"></div>
+      <div class="hdr"><img src="versions/${f}${sfx}.svg" alt=""></div>
+    </div>`));
+  const ic = (f) => (f === 'm4-ring' && theme === 'dark') ? 'm4-ring-white' : f;
+  document.getElementById('icons').innerHTML = M.map(([f0, name, note]) => { const f = ic(f0); return `
+    <div class="icon">
+      <div class="big"><img src="versions/${f}.svg" alt="${name} icon"></div>
+      <div class="row2"><img src="versions/${f}.svg" alt=""><img src="versions/${f}.svg" alt=""></div>
+      <p>${name}<small>${note}</small></p>
+    </div>`; }).join('');
+  document.getElementById('tabs').innerHTML = M.map(([f0, name]) => [ic(f0), name]).map(([f, name]) => `<div class="tab"><img src="versions/${f}.svg" alt="">naga · ${name}</div>`).join('');
+}
+document.querySelectorAll('.switch button').forEach(b => b.onclick = () => {
+  theme = b.dataset.t; try { localStorage.setItem('naga-theme', theme); } catch {} render();
+});
+render();
+</script>
+</body>
+</html>

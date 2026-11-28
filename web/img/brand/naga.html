@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naga wordmark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500&family=IBM+Plex+Sans+Thai:wght@400;500;700&family=Space+Mono:wght@700&display=swap">
+<style>
+  /* Same system as the Marx brand: Space Mono Bold, lowercase, tight, #121820 ink */
+  :root { --ink: #121820; --paper: #f6f5f2; --muted: #6b7280; --night: #0a0c10; --snow: #eef2f7; --night-muted: #7d8899; --water: #4f86f7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9dbdf; font: 15px/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .label { max-width: 1180px; margin: 0 auto; padding: 36px 24px 12px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #5b6370; }
+  .label b { color: #121820; font-weight: 500; letter-spacing: .1em; margin-right: 10px; }
+
+  .slide { max-width: 1180px; margin: 0 auto 8px; aspect-ratio: 16 / 7; min-height: 420px; display: grid; place-content: center; justify-items: center; text-align: center; background: var(--paper); color: var(--ink); padding: 40px 24px; border-radius: 4px; }
+  .slide.dark { background: var(--night); color: var(--snow); }
+
+  .wm { font-family: "Space Mono", monospace; font-weight: 700; letter-spacing: -.045em; line-height: 1.05; font-size: clamp(96px, 17vw, 210px); margin: 0; }
+  .wm.sm { font-size: clamp(64px, 11vw, 140px); }
+  .th { font-family: "IBM Plex Sans Thai", sans-serif; }
+
+  .tag { margin: .9em 0 0; font-size: clamp(20px, 2.6vw, 34px); font-weight: 400; letter-spacing: .005em; }
+  .tag.th { font-weight: 400; font-size: clamp(18px, 2.2vw, 29px); margin-top: .35em; }
+  .by { margin: 1.4em 0 0; font-size: clamp(14px, 1.55vw, 20px); color: var(--muted); letter-spacing: .02em; }
+  .dark .by { color: var(--night-muted); }
+
+  /* Thai under the wordmark */
+  .stack { display: flex; flex-direction: column; align-items: center; gap: .3em; }
+  .stack .th-wm { font-family: "IBM Plex Sans Thai"; font-weight: 700; font-size: clamp(30px, 4.6vw, 58px); line-height: 1; letter-spacing: .02em; }
+  /* Thai beside the wordmark */
+  .side { display: flex; align-items: baseline; gap: 28px; }
+  .side .th-wm { font-family: "IBM Plex Sans Thai"; font-weight: 500; font-size: clamp(36px, 6vw, 76px); line-height: 1; color: var(--muted); }
+  .side .rule { align-self: center; width: 2px; height: .9em; background: currentColor; opacity: .25; font-size: clamp(48px, 8vw, 100px); }
+  .dark .side .th-wm { color: var(--night-muted); }
+
+  /* Small sizes */
+  .small { max-width: 1180px; margin: 0 auto 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .small > div { border-radius: 4px; padding: 28px; display: flex; flex-direction: column; gap: 22px; }
+  .small .light { background: var(--paper); color: var(--ink); }
+  .small .dark { background: var(--night); color: var(--snow); }
+  .hdr { display: flex; align-items: center; gap: 14px; height: 48px; padding: 0 16px; border-radius: 6px; font-size: 13.5px; }
+  .light .hdr { background: #fff; box-shadow: 0 0 0 1px #e4e6ea; color: #6b7280; }
+  .dark .hdr { background: #11161e; box-shadow: 0 0 0 1px #232b37; color: #7d8899; }
+  .hdr .wm { font-size: 30px; line-height: 1; color: var(--ink); }
+  .dark .hdr .wm { color: var(--snow); }
+  .hdr .pill { margin-left: auto; border-radius: 999px; padding: 3px 10px; box-shadow: inset 0 0 0 1px currentColor; opacity: .7; }
+  .icons { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; }
+  .icons figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; opacity: .9; }
+  .ic { display: grid; place-items: center; background: var(--ink); color: var(--paper); font-family: "Space Mono"; font-weight: 700; line-height: 1; border-radius: 22%; }
+  .ic span { transform: translateY(-7%); }
+  .dark .ic { background: var(--snow); color: var(--night); }
+  .ic.blue { background: var(--water); color: #fff; }
+  .ic.th span { font-family: "IBM Plex Sans Thai"; transform: translateY(-4%); }
+
+  .note { max-width: 1180px; margin: 20px auto 64px; padding: 0 24px; color: #5b6370; font-size: 13.5px; }
+  @media (max-width: 720px) { .small { grid-template-columns: 1fr; } .slide { aspect-ratio: auto; min-height: 360px; } }
+</style>
+</head>
+<body>
+
+<p class="label"><b>A</b>As Marx, English</p>
+<section class="slide">
+  <h1 class="wm">naga</h1>
+  <p class="tag">Flood calls, turned into one coordinated rescue.</p>
+  <p class="by">A hackathon project built with OpenAI Codex</p>
+</section>
+
+<p class="label"><b>B</b>Thai tagline</p>
+<section class="slide">
+  <h1 class="wm">naga</h1>
+  <p class="tag">Flood calls, turned into one coordinated rescue.</p>
+  <p class="tag th" lang="th">จากเสียงแจ้งเหตุน้ำท่วม สู่การช่วยเหลือที่ประสานกัน</p>
+  <p class="by">A hackathon project built with OpenAI Codex</p>
+</section>
+
+<p class="label"><b>C</b>นาค under the wordmark</p>
+<section class="slide">
+  <div class="stack"><h1 class="wm">naga</h1><span class="th-wm" lang="th">นาค</span></div>
+  <p class="tag">Flood calls, turned into one coordinated rescue.</p>
+  <p class="by">A hackathon project built with OpenAI Codex</p>
+</section>
+
+<p class="label"><b>D</b>นาค beside the wordmark</p>
+<section class="slide">
+  <div class="side"><h1 class="wm sm">naga</h1><span class="rule"></span><span class="th-wm" lang="th">นาค</span></div>
+  <p class="tag">Flood calls, turned into one coordinated rescue.</p>
+  <p class="by">A hackathon project built with OpenAI Codex</p>
+</section>
+
+<p class="label"><b>E</b>On the app’s dark theme</p>
+<section class="slide dark">
+  <div class="stack"><h1 class="wm">naga</h1><span class="th-wm" lang="th">นาค</span></div>
+  <p class="tag">Flood calls, turned into one coordinated rescue.</p>
+  <p class="tag th" lang="th" style="color:#9aa6b8">จากเสียงแจ้งเหตุน้ำท่วม สู่การช่วยเหลือที่ประสานกัน</p>
+  <p class="by">A hackathon project built with OpenAI Codex</p>
+</section>
+
+<p class="label"><b>F</b>Header and icons</p>
+<div class="small">
+  <div class="light">
+    <div class="hdr"><span class="wm">naga</span><span>Bangkok · flood dispatch</span><span class="pill">Live</span></div>
+    <div class="icons">
+      <figure><span class="ic" style="width:96px;height:96px;font-size:76px"><span>n</span></span>512 · 180</figure>
+      <figure><span class="ic th" style="width:96px;height:96px;font-size:68px"><span>น</span></span>Thai</figure>
+      <figure><span class="ic blue" style="width:96px;height:96px;font-size:76px"><span>n</span></span>Water blue</figure>
+      <figure><span class="ic" style="width:32px;height:32px;font-size:25px;border-radius:7px"><span>n</span></span>32</figure>
+      <figure><span class="ic" style="width:16px;height:16px;font-size:13px;border-radius:4px"><span>n</span></span>16</figure>
+    </div>
+  </div>
+  <div class="dark">
+    <div class="hdr"><span class="wm">naga</span><span>Bangkok · flood dispatch</span><span class="pill">Live</span></div>
+    <div class="icons">
+      <figure><span class="ic" style="width:96px;height:96px;font-size:76px"><span>n</span></span>512 · 180</figure>
+      <figure><span class="ic th" style="width:96px;height:96px;font-size:68px"><span>น</span></span>Thai</figure>
+      <figure><span class="ic blue" style="width:96px;height:96px;font-size:76px"><span>n</span></span>Water blue</figure>
+      <figure><span class="ic" style="width:32px;height:32px;font-size:25px;border-radius:7px"><span>n</span></span>32</figure>
+      <figure><span class="ic" style="width:16px;height:16px;font-size:13px;border-radius:4px"><span>n</span></span>16</figure>
+    </div>
+  </div>
+</div>
+
+<p class="note">Wordmark set live in Space Mono Bold with the same tight tracking as <code>marx-logo.svg</code>. Thai in IBM Plex Sans Thai, tagline in Atkinson Hyperlegible Next, as on the Marx page. The final logo gets outlined to SVG paths. The Thai tagline is a draft for a native speaker to check.</p>
+</body>
+</html>

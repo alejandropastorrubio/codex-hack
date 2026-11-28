@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>naga · favourites</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=IBM+Plex+Sans+Thai:wght@400;500;700&display=swap">
+<style>
+  :root { --ink: #121820; --paper: #f6f5f2; --muted: #5f6672; --night: #0a0c10; --snow: #eef2f7; --night-muted: #7d8899; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e3e1dc; color: var(--ink); font: 15px/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1240px; margin: 0 auto; padding: 40px 24px 80px; }
+  .intro { margin-bottom: 28px; }
+  .intro h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .intro p { margin: 6px 0 0; color: var(--muted); }
+  .tabsel { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #d6d3cd; width: fit-content; margin: 18px 0 0; flex-wrap: wrap; }
+  .tabsel button { border: 0; background: none; font: inherit; font-size: 14px; padding: 7px 16px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+  .tabsel button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+  .opt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 64px; }
+  .opt > h2 { grid-column: 1 / -1; margin: 0 0 4px; font-size: 22px; font-weight: 500; display: flex; align-items: baseline; gap: 12px; }
+  .opt > h2 small { color: var(--muted); font-size: 14px; font-weight: 400; }
+  .hero { grid-column: 1 / -1; background: var(--paper); border-radius: 6px; min-height: 420px; display: grid; place-content: center; justify-items: center; text-align: center; padding: 48px 24px; }
+  .hero.dark { background: var(--night); color: var(--snow); grid-column: auto; min-height: 300px; }
+  .hero.paper-s { grid-column: auto; min-height: 300px; }
+  .logo svg { height: 150px; width: auto; display: block; }
+  .hero.dark .logo svg, .hero.paper-s .logo svg { height: 92px; }
+  .th-wm { font-family: "IBM Plex Sans Thai"; font-weight: 700; font-size: 44px; line-height: 1; margin-top: 18px; }
+  .hero.dark .th-wm, .hero.paper-s .th-wm { font-size: 28px; margin-top: 12px; }
+  .tag { margin: 34px 0 0; font-size: 28px; }
+  .tag-th { margin: 8px 0 0; font-family: "IBM Plex Sans Thai"; font-size: 23px; color: #3a4350; }
+  .by { margin: 26px 0 0; font-size: 17px; color: var(--muted); }
+  .hero.dark .by { color: var(--night-muted); }
+
+  .use { grid-column: 1 / -1; display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+  .panel { border-radius: 6px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+  .panel.light { background: var(--paper); } .panel.dark { background: var(--night); color: var(--snow); }
+  .hdr { display: flex; align-items: center; gap: 14px; height: 52px; padding: 0 16px; border-radius: 8px; font-size: 13.5px; }
+  .light .hdr { background: #fff; box-shadow: 0 0 0 1px #e4e2dd; color: var(--muted); }
+  .dark .hdr { background: #11161e; box-shadow: 0 0 0 1px #232b37; color: var(--night-muted); }
+  .hdr .logo svg { height: 26px; }
+  .hdr .th { font-family: "IBM Plex Sans Thai"; font-weight: 700; font-size: 15px; color: inherit; }
+  .hdr .live { margin-left: auto; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; }
+  .icons { display: flex; align-items: flex-end; gap: 22px; flex-wrap: wrap; }
+  .icons figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: var(--night-muted); }
+  .icons img { display: block; }
+  .chrome { display: flex; gap: 2px; background: #202124; border-radius: 10px 10px 0 0; padding: 7px 7px 0; }
+  .chrome .tab { display: flex; align-items: center; gap: 8px; background: #35363a; color: #e8eaed; border-radius: 9px 9px 0 0; padding: 8px 14px; font: 12.5px system-ui, sans-serif; }
+  .chrome .tab.off { background: none; color: #9aa0a6; }
+
+  @media (max-width: 820px) {
+    .opt, .use { grid-template-columns: 1fr; }
+    .hero.dark, .hero.paper-s { grid-column: 1 / -1; }
+    .logo svg { height: 84px; } .th-wm { font-size: 28px; } .tag { font-size: 20px; } .tag-th { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="intro">
+    <h1>naga · your favourites</h1>
+    <p>01, 06 and 30 in use, plus 30b, a slightly refined ratchaphruek with a thin stem and staggered blossoms. All are real SVG files in <code>dots/</code>.</p>
+    <div class="tabsel" id="sel"></div>
+  </div>
+  <div id="opts"></div>
+</main>
+<script>
+const OPTS = [
+  ['01-blue-dot', '01 · Blue dot', 'A water-blue full stop, as in Marx’s version 05.'],
+  ['06-thai-flag-circle', '06 · Thai flag', 'The Thai flag in a full stop.'],
+  ['30-ratchaphruek', '30 · Ratchaphruek', 'Thailand’s national flower, hanging like falling water.'],
+  ['30b-ratchaphruek', '30b · Ratchaphruek, refined', 'A thin stem and staggered blossoms, so it reads more like a flower.'],
+];
+let only = 'all';
+try { only = localStorage.getItem('naga-fav') || 'all'; } catch {}
+const txt = {};
+const get = async (f) => txt[f] ??= (await (await fetch(`dots/${f}.svg`)).text()).replace(/<title[^>]*>.*?<\/title>/s, '');
+const dark = (s) => s.replace(/#121820/gi, '#eef2f7').replace(/#f6f5f2/gi, '#0a0c10');
+const uniq = (s, k) => s.replace(/id="([^"]+)"/g, `id="$1-${k}"`).replace(/url\(#([^)]+)\)/g, `url(#$1-${k})`);
+let k = 0;
+async function render() {
+  const sel = document.getElementById('sel');
+  sel.innerHTML = [['all', 'All four'], ...OPTS.map(o => [o[0], o[1].split(' · ')[0]])]
+    .map(([v, l]) => `<button data-v="${v}" aria-pressed="${only === v}">${l}</button>`).join('');
+  const html = [];
+  for (const [f, name, note] of OPTS) {
+    if (only !== 'all' && only !== f) continue;
+    const s = await get(f);
+    const L = () => uniq(s, k++), D = () => uniq(dark(s), k++);
+    const icon = `dots/icon-${f}.svg`;
+    html.push(`<section class="opt">
+      <h2>${name}<small>${note}</small></h2>
+      <div class="hero"><div class="logo">${L()}</div><div class="th-wm" lang="th">นาค</div>
+        <p class="tag">Flood calls, turned into one coordinated rescue.</p>
+        <p class="tag-th" lang="th">จากเสียงแจ้งเหตุน้ำท่วม สู่การช่วยเหลือที่ประสานกัน</p>
+        <p class="by">A hackathon project built with OpenAI Codex</p></div>
+      <div class="hero paper-s"><div class="logo">${L()}</div><div class="th-wm" lang="th">นาค</div></div>
+      <div class="hero dark"><div class="logo">${D()}</div><div class="th-wm" lang="th">นาค</div></div>
+      <div class="use">
+        <div class="panel light">
+          <div class="hdr"><span class="logo">${L()}</span><span class="th" lang="th">นาค</span><span>Bangkok · flood dispatch</span><span class="live">Live</span></div>
+          <div class="hdr" style="background:#11161e;box-shadow:0 0 0 1px #232b37;color:#7d8899"><span class="logo">${D()}</span><span class="th" lang="th" style="color:#eef2f7">นาค</span><span>Dashboard</span><span class="live" style="color:#3ccf7e">● Live</span></div>
+        </div>
+        <div class="panel dark">
+          <div class="icons">
+            <figure><img src="${icon}" width="120" height="120" alt="">180 / 512</figure>
+            <figure><img src="${icon}" width="60" height="60" alt="">home screen</figure>
+            <figure><img src="${icon}" width="32" height="32" alt="">32</figure>
+            <figure><img src="${icon}" width="16" height="16" alt="">16</figure>
+          </div>
+          <div class="chrome"><div class="tab"><img src="${icon}" width="16" height="16" alt="">naga · Dispatch</div><div class="tab off">New tab</div></div>
+        </div>
+      </div>
+    </section>`);
+  }
+  document.getElementById('opts').innerHTML = html.join('');
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('#sel button'); if (!b) return;
+  only = b.dataset.v; try { localStorage.setItem('naga-fav', only); } catch {} render();
+});
+render();
+</script>
+</body>
+</html>

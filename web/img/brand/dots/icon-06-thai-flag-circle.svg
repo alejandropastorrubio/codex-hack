@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">naga</title>
+  <rect width="512" height="512" rx="115.2" fill="#121820"/>
+  <g transform="translate(106.130 170.286) scale(1.62754)">
+    <g fill="#f6f5f2" transform="translate(-10.8855 101.3300) scale(0.1908397 -0.1908397)"><path d="M78 0V496H204V422H222Q239 464 277.0 487.0Q315 510 366 510Q414 510 453.5 489.5Q493 469 516.5 425.5Q540 382 540 314V0H414V282Q414 335 388.5 365.5Q363 396 315 396Q260 396 232.0 358.5Q204 321 204 258V0Z"/></g>
+    <g transform="translate(-323.662 0)">
+    <defs><clipPath id="clip-06-thai-flag-circle"><circle cx="477.83" cy="75.33" r="26"/></clipPath></defs>
+  <g clip-path="url(#clip-06-thai-flag-circle)">
+    <rect x="451.83" y="49.33" width="52" height="8.77" fill="#A51931"/>
+    <rect x="451.83" y="58.00" width="52" height="8.77" fill="#F4F5F8"/>
+    <rect x="451.83" y="66.66" width="52" height="17.43" fill="#2D2A4A"/>
+    <rect x="451.83" y="84.00" width="52" height="8.77" fill="#F4F5F8"/>
+    <rect x="451.83" y="92.66" width="52" height="8.77" fill="#A51931"/>
+  </g>
+  <circle cx="477.83" cy="75.33" r="25" fill="none" stroke="#2D2A4A" stroke-opacity="0.35" stroke-width="2"/>
+    </g>
+  </g>
+</svg>
