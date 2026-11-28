@@ -16,9 +16,9 @@ These decisions replace the first draft of this document (TypeScript, Twilio pho
 | Stack | Python 3.12 with uv, FastAPI, one process on the presenter's laptop, state in memory, static HTML pages in `web/`, Server-Sent Events, a cloudflared tunnel so phones can reach the laptop over HTTPS. | TypeScript/Node, Supabase, Next.js, Railway/Vercel |
 | Roles | Three roles: civilian callers, police (191) and the rescue center (199). No ambulance role. A flood with nobody in danger goes to police first; police asks the rescue center for a boat. | One command officer plus "Water Rescue 01" |
 | Human approval | A second agency is rung only when a responder asks for it during their briefing. The agent confirms the agency before acting, and the server records who asked, the reason and the time. | Separate approval UI with scoped approval records |
-| Map | Not in this build. The dashboard shows incidents, reports and one status line per agency. A map is optional later work. | Live MapLibre map at the centre of the dashboard |
+| Map | The dispatch dashboard (`add-officer-dispatch`) has no map. A separate police command page (`add-police-command-dashboard`, `/web/command/`) shows calls on a MapLibre map of Bangkok with a lettered survey grid, shaded by call count (decision of 28 Nov 2026). | Live MapLibre map at the centre of the dashboard; "no map in this build" |
 | Scenario | Flooding at Asok junction (Sukhumvit Road), two callers, an elderly woman stuck in her car. | Trapped people in a building near Wat Arun |
-| Recording | None. Transcripts only, kept in memory. | Twilio call recordings |
+| Recording | Police see a short clip of each call on the command page. Demo clips are synthetic voices of fictional callers. Live clips, when added, are the caller's own microphone recorded by the caller page, consenting teammates only (decision of 28 Nov 2026). | Transcripts only; Twilio call recordings |
 | Real phone numbers | Later work. If added, the preferred path is Twilio Media Streams with the OpenAI Agents SDK (Python example `examples/realtime/twilio`), reusing the same agents and tools. | — |
 
 ## 1. Product thesis
@@ -138,7 +138,7 @@ Linking rules:
 - The agent links only after the caller confirms it is the same incident. On a link, the newer summary and injuries replace the older ones, the location is kept, and nothing is dispatched again.
 - Two witnesses of the same people are one count, not two: say "an elderly woman stuck in her car, 2 reports". If reports conflict, show both rather than overwriting silently.
 - Unknown is not zero, false or safe. A landmark is not an exact address.
-- Keep every caller transcript with its report. Names and callback numbers are private and not shown by default.
+- Keep every caller transcript with its report. Police see caller names on the command page; callback numbers stay masked (decision of 28 Nov 2026).
 
 ## 6. Frontend
 
@@ -147,6 +147,8 @@ Three static pages, large type. The caller and responder pages are drawn like a 
 - **Caller page (`/`):** a phone call to "Bangkok Emergency Line": Call, Mute and End (hang up), ringback while connecting, call timer. On a laptop the call sits in a phone-shaped panel and the live captions fill the rest of the screen, readable on a projector. The demo callers are preset: a switch at the top picks Ale or Bernardo (`/?caller=bernardo` preselects), and the captions carry that name.
 - **Officer page (`/officer`, `/police`, `/rescue`):** one page with a look per agency. `/police` and `/rescue` lock the agency; `/officer` lets the responder choose. The name is preset for the demo (police Roberto, rescue center Alonso) and stays editable. "Go on Duty" unlocks sound and microphone and keeps the screen awake, then a lock-screen style standby shows the date, a clock and the agency emblem. When rung: a full-screen incoming call with the agency's ringtone (police a classic ring-ring, rescue center a short melody), vibration, type, location, summary, report count and, for escalations, who requested it (shown first on the rescue center). Answer starts the voice briefing with Mute and End. The real agency emblems are in `web/img/police.png` and `web/img/rescue.png` (backgrounds cut out); without a file the page draws an icon.
 - **Dashboard (`/dashboard`):** responders on duty in three agency columns; incident cards with one status line per agency (accepted lines show name and arrival time, declined lines the reason, escalations who requested them); a reports counter; collapsible transcripts per caller and per briefing. A dashboard opened late shows the current state.
+
+- **Police command page (`/web/command/`):** full-screen gridded Bangkok map with floating panels: the desk's calls with caller names, live transcript and labels that appear as the caller speaks, clip on click; a "Situation now" panel that distils the calls into key points, response steps, unknowns and a draft public message for officer approval; a compact strip with the city's last hour. Light theme by default, night theme toggle. Runs a simulated replay of the Asok demo script (with a "Simulation" tag shown only in replay), and reads `/api/events?role=dashboard` when the server is up. See `add-police-command-dashboard`.
 
 The pages carry no "Simulation" label (removed for the demo on 28 Nov 2026, by the team's decision). They show real agency emblems, so the pitch and the README must keep saying that this is a simulation with no link to those agencies.
 

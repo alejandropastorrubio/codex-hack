@@ -1,0 +1,20 @@
+# Tasks
+
+## 1. Command page
+
+- [x] 1.1 Build `scripts/build_command_scenario.py` and generate `web/command/scenario.json` and `web/command/clips/` (fictional callers, synthetic voices).
+- [x] 1.2 Build `web/command/` (queue, survey-grid map, evidence panel with clip and synced transcript, timeline, busiest squares, window filter, keyboard J/K/Space/R).
+- [x] 1.3 Live adapter for `/api/events?role=dashboard` with the landmark gazetteer.
+- [x] 1.4 Check at 1440 × 900, 1920 × 1080 and 390 wide: no horizontal scroll, globe intro, Asok sequence, clip playback with line highlight.
+- [x] 1.5 Redesign: full-screen map with floating panels, light theme (night toggle), desk calls classified live, situation panel distilled from the calls, compact city strip. Replay the two demo calls (inside the house, on the street). Check at 1440 × 900 and 390 wide.
+- [x] 1.6 Polish pass with three agents: replay follows the team's Asok demo script (police + rescue center), classify tested on every script line (`node scripts/test_classify.mjs`), live mode tested against `scripts/fake_floodlink_events.py`, Apple-style system type and calmer map, every control tested at 1280, 1366, 1440, 1920 and 390 wide.
+
+## 2. Server hooks (after `add-officer-dispatch` is applied)
+
+- [ ] 2.1 Serve `/command` from the FastAPI app (mount of `web/`).
+- [ ] 2.2 Ask the intake agent for the caller's name and store it as `caller_name` on the report.
+- [ ] 2.3 Caller page records the caller's microphone for the first 20 s and uploads it to `POST /api/calls/{call_id}/clip`; the report exposes `clip_url`.
+
+## 3. Verify
+
+- [ ] 3.1 With the server running, make two live calls about Asok: both appear as LIVE rows in square E9 within 2 seconds, linked to one incident, and the agency lines follow the officer pages. Run `uv run pytest`.
