@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Thailand Flood Atlas</title>
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/map.css">
+  <script defer src="/vendor/leaflet.js"></script>
+  <script defer src="/map.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-inner">
+      <span class="atlas-mark" aria-hidden="true"></span>
+      <h1>Thailand Flood Atlas</h1>
+      <span class="mode"><span aria-hidden="true"></span> Historical replay</span>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="map-panel" aria-labelledby="map-heading">
+      <div class="map-toolbar">
+        <div>
+          <h2 id="map-heading">Hat Yai and surrounding districts</h2>
+          <p>Songkhla, Thailand</p>
+        </div>
+        <div class="map-actions">
+          <button id="world-view" type="button" class="secondary">World view</button>
+          <button id="reset-map" type="button" class="secondary" disabled>Reset map</button>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <div id="map" aria-label="Interactive flood map of Hat Yai and surrounding districts"></div>
+        <p id="map-status" class="map-status" role="status">Loading the flood map…</p>
+        <div class="legend" aria-label="Map legend">
+          <label><input id="flood-toggle" type="checkbox" checked disabled><span class="swatch flood-swatch" aria-hidden="true"></span> Flood extent</label>
+          <div><span class="swatch district-swatch" aria-hidden="true"></span> District boundary</div>
+          <div><span class="swatch extent-swatch" aria-hidden="true"></span> Analysis extent</div>
+        </div>
+      </div>
+      <footer class="map-credits">
+        <label class="tile-option"><input id="online-basemap" type="checkbox" checked> Online basemap</label>
+        <span id="basemap-status" role="status" hidden></span>
+        <a href="https://www.naturalearthdata.com/about/terms-of-use/">Natural Earth</a>
+        <a id="osm-credit" href="https://www.openstreetmap.org/copyright" hidden>© OpenStreetMap contributors</a>
+        <a id="district-credit" href="https://www.geoboundaries.org/api/current/gbOpen/THA/ADM2/" hidden>Districts: geoBoundaries / OCHA</a>
+      </footer>
+    </section>
+
+    <aside class="analysis-panel" aria-labelledby="analysis-heading">
+      <div class="analysis-header">
+        <h2 id="analysis-heading">Flood analysis</h2>
+      </div>
+      <div class="analysis-scroll">
+        <section class="filters" aria-label="Observation filters">
+          <div class="field">
+            <label for="observation-select">Satellite observation</label>
+            <select id="observation-select" disabled><option>Loading…</option></select>
+          </div>
+          <div class="field">
+            <label for="district-select">District</label>
+            <select id="district-select" disabled><option value="">Entire analysis extent</option></select>
+          </div>
+        </section>
+        <div id="analysis-data" aria-busy="true">
+          <section class="flood-summary" aria-labelledby="metric-heading">
+            <h3 id="metric-heading">Likely flooded area</h3>
+            <p id="area-value" class="metric">—</p>
+            <p id="area-scope" class="meta">Loading observation…</p>
+            <p id="observation-source" class="meta" hidden>
+              <a id="source-link">EOS-RS</a>
+              <span aria-hidden="true"> · </span><time id="observation-date"></time>
+            </p>
+            <p id="empty-state" class="meta" hidden>No flood was mapped in this district within the analysis extent.</p>
+          </section>
+          <section id="district-ranking" class="ranking" aria-labelledby="ranking-heading" hidden>
+            <div class="ranking-header">
+              <h3 id="ranking-heading">Flooded area by district</h3>
+              <span>km²</span>
+            </div>
+            <ol id="rank-list" aria-label="Districts ranked by likely flooded area"></ol>
+            <button id="toggle-ranking" class="text-button" type="button" hidden>Show all districts</button>
+            <p id="unassigned-area" class="meta" hidden></p>
+          </section>
+          <details id="data-notes" class="data-notes" hidden>
+            <summary>Source and method</summary>
+            <p id="source-attribution"></p>
+            <p>Area is measured after merging overlapping flood polygons and allocating the result to districts. The analysis extent is a map crop. Satellite detection may miss flooding in built-up or vegetated areas.</p>
+            <p id="product-scope"></p>
+          </details>
+        </div>
+        <p id="selection-status" class="sr-only" role="status"></p>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>

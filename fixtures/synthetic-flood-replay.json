@@ -1,0 +1,23 @@
+{
+  "mode": "replay",
+  "coverageLabel": "Synthetic fixture near Hat Yai",
+  "source": {
+    "name": "Synthetic test data",
+    "url": "https://example.invalid/",
+    "attribution": "Generated for tests. Contains no flood observations."
+  },
+  "observation": {"date": "2025-11-23"},
+  "geojson": {
+    "type": "FeatureCollection",
+    "features": [
+      {
+        "type": "Feature",
+        "properties": {},
+        "geometry": {
+          "type": "Polygon",
+          "coordinates": [[[100.45, 7.0], [100.46, 7.0], [100.46, 7.01], [100.45, 7.01], [100.45, 7.0]]]
+        }
+      }
+    ]
+  }
+}

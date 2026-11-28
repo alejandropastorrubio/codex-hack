@@ -10,7 +10,7 @@ Source: [tsin-openai-hackathon.vercel.app](https://tsin-openai-hackathon.vercel.
 - Teams of 1 to 5. All work must happen during the event. If it builds on an existing idea, the submission must say so.
 - Tools: Codex for the build (it is 20% of the score). Any language, framework or dataset.
 
-## Our track: Smart Cities and Global Connectivity (เมืองอัจฉริยะ)
+## Our track: Smart Cities and Global Connectivity
 
 > How can we leverage AI to solve urban challenges, improve essential services, and strengthen Thailand's connectivity with global markets?
 
