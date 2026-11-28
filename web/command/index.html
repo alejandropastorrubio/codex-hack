@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="command.css?v=202611281930">
+  <link rel="stylesheet" href="command.css?v=202611281950">
   <script>
     try {
       const t = new URLSearchParams(location.search).get("theme") || localStorage.getItem("floodlink-theme");
@@ -20,10 +20,10 @@
     } catch {}
   </script>
   <script defer src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-  <script defer src="sound.js?v=202611281930"></script>
-  <script defer src="command.js?v=202611281930"></script>
-  <script defer src="fleet.js?v=202611281930"></script>
-  <script defer src="flood.js?v=202611281930"></script>
+  <script defer src="sound.js?v=202611281950"></script>
+  <script defer src="command.js?v=202611281950"></script>
+  <script defer src="fleet.js?v=202611281950"></script>
+  <script defer src="flood.js?v=202611281950"></script>
 </head>
 <body>
   <svg width="0" height="0" class="sr-only" aria-hidden="true">
@@ -47,7 +47,7 @@
     <symbol id="i-restart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 102-4.9"/><path d="M5 4.5V8h3.5"/></g></symbol>
   </svg>
 
-  <div id="map" role="region" aria-label="Map of Bangkok calls. Grid squares are shaded by the number of calls."></div>
+  <div id="map" role="region" aria-label="Map of Bangkok calls."></div>
   <div id="margins" class="margins" aria-hidden="true"></div>
 
   <header class="float brand">

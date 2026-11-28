@@ -1000,38 +1000,16 @@ function zonesGeoJSON() {
 function addLayers() {
   if (map.getSource("grid")) return;
   const light = state.theme === "light";
-  const primary = light ? "#2f6bde" : "#5cc0d4";
   const critical = light ? "#d63a3f" : "#ff6a50";
   const flood = light ? "#3b8ee3" : "#5cc0d4";
   map.addSource("grid", {type: "geojson", data: gridGeoJSON()});
   map.addSource("calls", {type: "geojson", data: callsGeoJSON()});
   map.addSource("zones", {type: "geojson", data: zonesGeoJSON()});
   map.addSource("counts", {type: "geojson", data: countsGeoJSON()});
-  const firstSymbol = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
   if (typeof satFlood !== "undefined") satFlood.add(); // real satellite flood extent (flood.js), under everything below
-  // City view: squares shaded by calls, faint grid, the desk's square outlined in blue. Street view: grid and shading fade out.
-  map.addLayer({id: "grid-fill", type: "fill", source: "grid", paint: {
-    "fill-color": primary,
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 12.8, ["interpolate", ["linear"], ["get", "count"], 0, 0, 1, 0.06, 3, 0.13, 6, 0.22, 10, 0.3], 14, 0],
-  }}, firstSymbol);
-  map.addLayer({id: "grid-line", type: "line", source: "grid", paint: {
-    "line-color": light ? "#1b2640" : "#ece5d2", "line-width": 1,
-    "line-opacity": ["interpolate", ["linear"], ["zoom"], 12.8, light ? 0.09 : 0.12, 14, 0],
-  }}, firstSymbol);
-  map.addLayer({id: "grid-focus", type: "line", source: "grid", filter: ["==", ["get", "focus"], true], paint: {
-    "line-color": primary, "line-width": 2, "line-opacity": ["interpolate", ["linear"], ["zoom"], 12.8, 0.9, 14, 0],
-  }}, firstSymbol);
+  // No survey grid on the map (team decision, 28 Nov 2026): the call dots and the flood layer carry the picture.
   map.addLayer({id: "zones-fill", type: "fill", source: "zones", paint: {"fill-color": flood, "fill-opacity": light ? 0.18 : 0.22}});
   map.addLayer({id: "zones-line", type: "line", source: "zones", paint: {"line-color": flood, "line-width": 1.75, "line-dasharray": [2, 1.5]}});
-  map.addLayer({id: "counts", type: "symbol", source: "counts", minzoom: 9, maxzoom: 13.5, layout: {
-    "text-field": ["to-string", ["get", "count"]],
-    "text-font": ["Montserrat SemiBold", "Open Sans Bold", "Noto Sans Regular", "Noto Sans CJK JP Regular"],
-    "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 12, 14],
-    "text-anchor": "top-left", "text-allow-overlap": true, "text-ignore-placement": true,
-  }, paint: {
-    "text-color": light ? "#4f5c76" : "#c2bcaa",
-    "text-halo-color": light ? "#ffffff" : "#0e1b1e", "text-halo-width": 1.5,
-  }});
   // Other desks' calls stay quiet: grey, with red kept for critical calls only.
   map.addLayer({id: "calls", type: "circle", source: "calls", layout: {"circle-sort-key": ["get", "rank"]}, paint: {
     "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 2, 9, 3.5, 12, 5, 15, 6],
@@ -1154,8 +1132,6 @@ function initMap() {
     const hit = map.queryRenderedFeatures(e.point, {layers: ["calls"]})[0];
     if (hit) return showCallPopup(hit.properties.id, hit.geometry.coordinates);
     popup.remove(); // closed here rather than by closeOnClick, which would also close the popup a click on a call just opened
-    const cell = map.queryRenderedFeatures(e.point, {layers: ["grid-fill"]})[0];
-    if (cell?.properties.count) frame(cellBounds(cell.properties.ref), {maxZoom: 12.9, duration: 800});
   });
 }
 

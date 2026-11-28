@@ -82,6 +82,7 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 .maplibregl-ctrl-bottom-right { bottom: calc(var(--gap) * 1.5 + 5.4rem); right: calc(var(--sit-w) + var(--gap) * 2); }
 .maplibregl-ctrl-attrib { font-size: .75rem; }
 .margins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.margins { display: none; } /* the survey grid is off the map (28 Nov 2026), so its edge letters and numbers too */
 .margin-tick {
   position: absolute; transform: translate(-50%, -50%); font-size: .72rem; font-weight: 600; line-height: 1.2;
   color: var(--text-3); padding: .08rem .32rem; border-radius: 5px; background: var(--material);
