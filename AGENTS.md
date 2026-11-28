@@ -11,12 +11,12 @@ TSIN x OpenAI Codex Hackathon, 28 Nov 2026, track **Smart Cities and Global Conn
 
 ## Product: FloodLink
 
-We are building **FloodLink**: phone calls from citizens during a flood become one consolidated incident on a live map, a command operator is briefed and approves a response, and the agent calls a water-rescue unit that confirms an ETA. Team of 4 humans, several agents.
+We are building **FloodLink**: during a flood, citizens report by voice from a web page and the AI agent turns their calls into one linked incident. The on-duty police officer's phone rings on an officer web page with a voice briefing. When the officer asks for it, the agent rings fire and rescue, who accept with an arrival time. A live dashboard shows every step. Team of 4 humans, several agents.
 
-Read [docs/floodlink-context.md](docs/floodlink-context.md) before proposing or building anything: product thesis, demo script (stages 0–5), architecture, data model, safety rules and non-goals.
+Read [docs/floodlink-context.md](docs/floodlink-context.md) before proposing or building anything: decisions, product thesis, demo script (stages 0–5), architecture, data model, safety rules and non-goals. Build-level design lives in the OpenSpec changes (`add-browser-voice-intake`, `add-officer-dispatch`).
 
-- Hard rules from that doc: simulation only, consenting test contacts only, never call emergency numbers or real responders, no outbound call without a recorded human approval, never invent a unit, an ETA or a "rescued" status.
-- The doc proposes a TypeScript stack, but it also says to reuse what the repo already has. The stack in **Project** below (Python 3.12, uv) wins unless the team agrees otherwise. If a change needs a different stack, say so in its proposal.
+- Hard rules from that doc: simulation only, consenting teammates only, never call emergency numbers or real responders, a second agency is rung only when a responder asks for it and the server records the request, never invent a unit, an arrival time or a "rescued" status.
+- Stack: Python 3.12, uv, FastAPI, static pages in `web/` (see **Project** below). No phone numbers in the demo build; real phone numbers (Twilio) are later work.
 - If a decision in the doc changes, update the doc in the same commit.
 
 ## Spec-driven workflow (OpenSpec)
