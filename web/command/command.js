@@ -257,6 +257,7 @@ function addCall(call, announce) {
   if (announce) {
     state.fresh.set(call.id, now());
     if (!call.focus) ripple(call);
+    else if (!existing && typeof sound !== "undefined") sound.play("ring");
   }
 }
 
@@ -515,8 +516,35 @@ function renderCalls() {
     (focusPart === ".call" ? row : row?.querySelector(focusPart))?.focus({preventScroll: true});
   }
   for (const c of calls) if (clipReady(c)) prefetchClip(c);
+  fitSummaries(list);
   drawWave();
   syncAudioUI();
+}
+
+// The agent's summary always fits its two lines: a slightly smaller size first, then whole clauses dropped from the end,
+// so the card never shows a cut-off sentence. The full summary stays in the transcript view and the tooltip.
+function fitSummaries(list) {
+  for (const el of list.querySelectorAll(".summary:not(.pending)")) {
+    const full = el.textContent;
+    const over = () => el.scrollHeight > el.clientHeight + 1;
+    if (!over()) continue;
+    el.title = full;
+    el.classList.add("tight");
+    if (!over()) continue;
+    const parts = full.split(/(?<=[.;])\s+/);
+    while (parts.length > 1 && over()) {
+      parts.pop();
+      el.textContent = parts.join(" ").replace(/;$/, ".");
+    }
+    if (over()) {
+      // One long clause: keep whole words up to the last comma or word that fits.
+      const words = el.textContent.split(" ");
+      while (words.length > 4 && over()) {
+        words.pop();
+        el.textContent = words.join(" ").replace(/[,;:]$/, "") + "…";
+      }
+    }
+  }
 }
 
 // The agent's one-line summary for this caller. Live: the server's per-report summary from report_incident.
@@ -1034,6 +1062,7 @@ function addLayers() {
     "circle-stroke-color": light ? "#ffffff" : "#0b1719",
     "circle-stroke-width": 1.5,
   }});
+  if (typeof fleet !== "undefined") fleet.addLayers(); // alert lines and the truck's route (fleet.js), on top
 }
 
 function renderMap() {
@@ -1086,22 +1115,25 @@ function flyToFocus(incident) {
   const key = `${incident}:${calls.length}`;
   if (state.flownTo.has(key)) return;
   state.flownTo.add(key);
-  // While a rescue unit drives in, the camera stays on its route so the audience can watch it arrive.
-  if (typeof fleet !== "undefined" && fleet.isDispatching(incident)) return fleet.reframe();
   const lngs = calls.map((c) => c.place.lng), lats = calls.map((c) => c.place.lat);
   const pad = 0.004;
-  frame([[Math.min(...lngs) - pad, Math.min(...lats) - pad], [Math.max(...lngs) + pad, Math.max(...lats) + pad]], {maxZoom: 15, duration: 3200});
+  const bounds = [[Math.min(...lngs) - pad, Math.min(...lats) - pad], [Math.max(...lngs) + pad, Math.max(...lats) + pad]];
+  // The incident's story on the map (fleet.js) keeps the camera while a step plays or a rescue unit drives in.
+  if (typeof fleet !== "undefined" && fleet.directs(incident, bounds)) return;
+  frame(bounds, {maxZoom: 15, duration: 3200});
 }
 
 // MapLibre 5.6 on the globe overshoots an animated fitBounds (maxZoom 15 landed at 15.8), so bounds are framed with
 // flyTo and a zoom computed here in Web Mercator. The padding keeps the target clear of the floating panels.
-function frame([[w, s], [e, n]], {maxZoom = 16, duration = 900} = {}) {
+function frame([[w, s], [e, n]], {maxZoom = 16, duration = 900, ease = false} = {}) {
   const pad = mapPadding();
   const box = map.getContainer();
   const y = (lat) => (1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2;
   const availW = Math.max(80, box.clientWidth - pad.left - pad.right), availH = Math.max(80, box.clientHeight - pad.top - pad.bottom);
   const zoom = Math.min(maxZoom, Math.log2(availW / (((e - w) / 360) * 512)), Math.log2(availH / ((y(s) - y(n)) * 512)));
-  map.flyTo({center: [(w + e) / 2, (s + n) / 2], zoom, padding: pad, duration: reduceMotion ? 0 : duration, essential: true});
+  const to = {center: [(w + e) / 2, (s + n) / 2], zoom, padding: pad, duration: reduceMotion ? 0 : duration, essential: true};
+  // ease: a straight glide for a camera that follows something, without flyTo's zoom-out arc.
+  if (ease) map.easeTo({...to, easing: (t) => t}); else map.flyTo(to);
 }
 
 function initMap() {

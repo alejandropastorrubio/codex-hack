@@ -77,7 +77,7 @@ button { font: inherit; color: inherit; }
 time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 
 /* ---------- map ---------- */
-#map { position: absolute; inset: 0; }
+#map { position: absolute; inset: 0; isolation: isolate; } /* markers stay under the floating panels */
 .maplibregl-canvas:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .maplibregl-ctrl-bottom-right { bottom: calc(var(--gap) * 1.5 + 5.4rem); right: calc(var(--sit-w) + var(--gap) * 2); }
 .maplibregl-ctrl-attrib { font-size: .75rem; }
@@ -443,7 +443,7 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 .countdown { display: block; margin-top: .15rem; font-size: .8rem; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
 
 /* ---------- simulated fleet ---------- */
-.fleet-hidden .vehicle:not(.dispatched), .fleet-hidden .station:not(.is-key) { display: none; }
+.fleet-hidden .vehicle:not(.dispatched), .fleet-hidden .station { display: none; }
 .vehicle { width: 14px; height: 26px; pointer-events: none; }
 .vehicle svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .35)); }
 .vehicle.fire { width: 15px; height: 30px; }
@@ -464,11 +464,6 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 .vehicle.dispatched .siren::after { background: #2f6bde; animation-delay: .5s; }
 @keyframes siren { 0% { opacity: .6; } 50% { opacity: 0; } }
 .vehicle.dispatched.is-due .siren::before, .vehicle.dispatched.is-due .siren::after { animation-duration: 2s; }
-.vehicle-label, .station-label {
-  position: absolute; left: 50%; top: calc(100% + 6px); white-space: nowrap; pointer-events: none;
-  font: 600 .75rem/1.2 var(--sans); color: var(--text); background: var(--panel); padding: .15rem .45rem; border-radius: 7px; box-shadow: var(--shadow);
-}
-.truck-label { white-space: nowrap; pointer-events: none; font: 600 .78rem/1.2 var(--sans); color: #fff; background: var(--critical); padding: .2rem .5rem; border-radius: 7px; box-shadow: var(--shadow); font-variant-numeric: tabular-nums; }
 .station { cursor: default; }
 .station-icon {
   display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--panel);
@@ -477,8 +472,72 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 .station-icon svg { width: 15px; height: 15px; }
 .station.police { color: #1b3a8a; }
 .station.fire { color: #c2272d; }
-.station.is-key .station-icon { width: 30px; height: 30px; border-width: 2px; }
-.station.is-key .station-icon svg { width: 19px; height: 19px; }
-.station-label { transform: translateX(-50%); }
+.station.is-beacon { visibility: hidden; }
 :root[data-theme="night"] .station.police { color: #8fb4ff; }
+
+/* Beacons: the stations taking part in the incident. Never set position on a marker's root (MapLibre places it). */
+.beacon { width: 64px; height: 64px; pointer-events: none; z-index: 4; --tone: #2f6bde; --tone-2: #1b3a8a; }
+.beacon.fire { --tone: #e5484d; --tone-2: #a8191f; z-index: 5; }
+.beacon-body { position: relative; width: 100%; height: 100%; display: grid; place-items: center; }
+.beacon-disc {
+  position: relative; z-index: 2; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  color: #fff; background: radial-gradient(circle at 35% 30%, var(--tone), var(--tone-2));
+  box-shadow: 0 0 0 3px #fff, 0 6px 18px rgb(0 0 0 / .32);
+  animation: beacon-in .7s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.beacon-disc svg { width: 32px; height: 32px; }
+.beacon-disc .cut { fill: var(--tone-2); }
+.beacon-ring {
+  position: absolute; inset: 3px; border-radius: 50%; border: 3px solid var(--tone); opacity: 0;
+}
+.beacon[data-mode="alert"] .beacon-ring { animation: beacon-ring 1.5s cubic-bezier(.2, .6, .4, 1) infinite; }
+.beacon[data-mode="alert"] .beacon-ring:nth-child(2) { animation-delay: .5s; }
+.beacon[data-mode="alert"] .beacon-ring:nth-child(3) { animation-delay: 1s; }
+.beacon[data-mode="talk"] .beacon-ring { animation: beacon-ring 2.6s cubic-bezier(.2, .6, .4, 1) infinite; }
+.beacon[data-mode="talk"] .beacon-ring:nth-child(2) { animation-delay: 1.3s; }
+.beacon[data-mode="talk"] .beacon-ring:nth-child(3) { display: none; }
+.beacon.fire[data-mode="alert"] .beacon-disc { animation: beacon-in .7s cubic-bezier(.2, 1.4, .4, 1) both, beacon-shake .9s ease-in-out .7s infinite; }
+.beacon.fire[data-mode="alert"] .beacon-ring { background: color-mix(in srgb, var(--tone) 18%, transparent); }
+@keyframes beacon-in { from { transform: scale(.2); opacity: 0; } }
+@keyframes beacon-ring { 0% { transform: scale(1); opacity: .85; } 100% { transform: scale(3.4); opacity: 0; } }
+@keyframes beacon-shake { 0%, 60%, 100% { transform: rotate(0); } 10% { transform: rotate(-9deg); } 20% { transform: rotate(8deg); } 30% { transform: rotate(-6deg); } 40% { transform: rotate(4deg); } }
+.beacon-tag {
+  position: absolute; z-index: 3; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+  display: grid; justify-items: center; gap: .05rem; white-space: nowrap; text-align: center;
+  padding: .4rem .75rem .45rem; border-radius: 14px; background: var(--panel); box-shadow: var(--shadow);
+  animation: tag-in .5s var(--ease-out) .25s both;
+}
+.beacon-kind { font: 700 .66rem/1.2 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--tone); }
+.beacon-name { font: 700 .92rem/1.25 var(--sans); color: var(--text); }
+.beacon-status { display: inline-flex; align-items: center; gap: .35rem; font: 600 .78rem/1.3 var(--sans); color: var(--text-2); }
+.beacon-status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.beacon[data-mode="alert"] .beacon-status::before, .beacon[data-mode="talk"] .beacon-status::before { animation: breathe 1s infinite; }
+.beacon[data-mode="alert"] .beacon-status { color: var(--tone); }
+@keyframes tag-in { from { transform: translate(-50%, -6px); opacity: 0; } }
+:root[data-theme="night"] .beacon { --tone: #4d86f0; }
+:root[data-theme="night"] .beacon-disc { box-shadow: 0 0 0 3px #0b1719, 0 6px 18px rgb(0 0 0 / .5); }
+:root[data-theme="night"] .beacon-kind { color: color-mix(in srgb, var(--tone) 60%, #fff); }
+
+/* The countdown ring above the dispatched truck: the responder's estimate, never a confirmed arrival. */
+.eta-ring { width: 76px; height: 76px; pointer-events: none; z-index: 6; }
+.eta-body {
+  position: relative; width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
+  background: var(--panel); box-shadow: 0 6px 20px rgb(0 0 0 / .28); animation: beacon-in .6s cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.eta-body::after {
+  content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px;
+  background: var(--panel); transform: rotate(45deg); border-radius: 0 0 3px 0; z-index: -1;
+}
+.eta-body svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.eta-track { fill: none; stroke: var(--line); stroke-width: 6; }
+.eta-prog { fill: none; stroke: var(--critical); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .4s linear; }
+.eta-text { position: relative; display: grid; justify-items: center; line-height: 1; }
+.eta-time { font: 700 1.2rem/1 var(--sans); color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.eta-unit { margin-top: .2rem; font: 600 .62rem/1 var(--sans); color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
+.eta-ring.is-due .eta-prog { stroke: var(--primary); }
+.eta-ring.is-due .eta-time { color: var(--primary); }
+
+/* Sound button: waiting for the first click that browsers require before playing sound. */
+#sound.needs-click { color: var(--critical); animation: breathe 1.6s infinite; }
+.call .summary.tight { font-size: .8rem; line-height: 1.35; }
 @media (max-width: 900px) { .modes { position: relative; left: auto; transform: none; order: 0; justify-content: center; } }

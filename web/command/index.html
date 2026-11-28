@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-  <link rel="stylesheet" href="command.css?v=202611281513">
+  <link rel="stylesheet" href="command.css?v=202611281700">
   <script>
     try {
       const t = new URLSearchParams(location.search).get("theme") || localStorage.getItem("floodlink-theme");
@@ -20,9 +20,10 @@
     } catch {}
   </script>
   <script defer src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-  <script defer src="command.js?v=202611281513"></script>
-  <script defer src="fleet.js?v=202611281513"></script>
-  <script defer src="flood.js?v=202611281513"></script>
+  <script defer src="sound.js?v=202611281700"></script>
+  <script defer src="command.js?v=202611281700"></script>
+  <script defer src="fleet.js?v=202611281700"></script>
+  <script defer src="flood.js?v=202611281700"></script>
 </head>
 <body>
   <svg width="0" height="0" class="sr-only" aria-hidden="true">
@@ -41,6 +42,8 @@
     <symbol id="i-megaphone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 10v4h3l8 4.5v-13L7 10z"/><path d="M7 14l1.2 5h2.3L9.6 14.6" stroke-linecap="round"/><path d="M18 9.5a3.5 3.5 0 010 5" stroke-linecap="round"/></g></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3.75"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></g></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></g></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></g></symbol>
     <symbol id="i-restart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 102-4.9"/><path d="M5 4.5V8h3.5"/></g></symbol>
   </svg>
 
@@ -67,6 +70,7 @@
     <span id="feed-status" class="feed" data-feed="replay"><span class="feed-dot" aria-hidden="true"></span><span id="feed-label">Replay</span></span>
     <time id="clock" class="clock" title="Bangkok time (ICT)">--:--:--</time>
     <button type="button" class="icon-btn" id="restart" aria-label="Restart replay" title="Restart replay"><svg><use href="#i-restart"/></svg></button>
+    <button type="button" class="icon-btn" id="sound" aria-label="Turn sound off" title="Sound"><svg><use href="#i-sound"/></svg></button>
     <button type="button" class="icon-btn" id="theme" aria-label="Switch to night theme" title="Switch theme"><svg><use href="#i-moon"/></svg></button>
   </div>
 
