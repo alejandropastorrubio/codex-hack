@@ -1121,6 +1121,11 @@ function initMap() {
       }
     }
   });
+  // The OpenStreetMap, CARTO and satellite credits are required by their licences, so they stay in the map's "i" button,
+  // folded away instead of written over the map.
+  const foldCredits = () => map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+  map.on("load", foldCredits);
+  map.on("idle", function fold() { foldCredits(); map.off("idle", fold); });
   map.on("move", placeOverlays);
   map.on("resize", placeOverlays);
   map.on("mousemove", "calls", (e) => {
