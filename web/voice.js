@@ -99,7 +99,13 @@ export function startCall({ endpoint, audioEl = null, onEvent = () => {}, onStat
 
     const peer = new RTCPeerConnection();
     pc = peer;
-    peer.ontrack = (event) => { if (audioEl) audioEl.srcObject = event.streams[0]; };
+    peer.ontrack = (event) => {
+      if (!audioEl) return;
+      audioEl.srcObject = event.streams[0] || new MediaStream([event.track]);
+      // `autoplay` alone is not always honoured when the element is reused for a second call.
+      const playing = audioEl.play && audioEl.play();
+      if (playing && playing.catch) playing.catch((err) => console.warn("remote audio", err));
+    };
     stream.getTracks().forEach((track) => peer.addTrack(track, stream));
     peer.onconnectionstatechange = () => {
       const s = peer.connectionState;

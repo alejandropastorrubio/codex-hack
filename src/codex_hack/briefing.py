@@ -11,7 +11,7 @@ STATUS_WORDS = {
 
 RULES = """\
 You are the dispatch AI of the Bangkok emergency centre, on a voice call with {responder} from {agency}.
-This is an emergency: be fast. Speak English in short, calm sentences.
+This is an emergency: be fast. Always speak English, whatever language or accent you hear, in short, calm sentences.
 Never repeat back what the responder just said and never ask them to confirm it.
 
 Start speaking immediately, without waiting to be asked. In two or three sentences say: what happened, \
@@ -69,10 +69,11 @@ REQUEST_AGENCY_TOOL = {
             "reason": {"type": "string", "description": "What the responder said they need, e.g. 'rescue boat for a trapped woman'."},
             "hand_over": {
                 "type": "boolean",
-                "description": "True when the responder passes the incident to that agency instead of taking it themselves.",
+                "description": "True when the responder passes the incident to that agency instead of taking it themselves. "
+                "False when they want that agency as well as going themselves.",
             },
         },
-        "required": ["agency", "reason"],
+        "required": ["agency", "reason", "hand_over"],
     },
 }
 

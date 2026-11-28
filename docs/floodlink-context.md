@@ -136,7 +136,7 @@ In memory, in one process (`add-officer-dispatch` design decision 2):
 Assignment status: `ringing -> in_briefing -> accepted | declined | handed_over`, or `ringing -> unanswered` after 90 seconds, or `no_unit` when nobody of that agency is on duty. Accepted is not arrived, and arrived is not rescued; the system never shows "rescued".
 
 Linking rules:
-- The agent links only after the caller confirms it is the same incident. On a link, the newer summary and injuries replace the older ones, the location is kept, and nothing is dispatched again. Only the caller who created the incident can correct its location.
+- The agent links only after the caller confirms it is the same incident. On a link, the newer summary and injuries replace the older ones, the location is kept, and nothing is dispatched again. Two limits: "none" or "unknown" never replaces a person already reported in danger, and a repeat report from an earlier caller does not replace a later caller's summary. An incident id the server does not know is an error, never a new incident. Only the caller who created the incident can correct its location.
 - Two witnesses of the same people are one count, not two: say "an elderly woman stuck in her car, 2 reports". If reports conflict, show both rather than overwriting silently.
 - Unknown is not zero, false or safe. A landmark is not an exact address.
 - Keep every caller transcript with its report. Names are private and not shown by default.
