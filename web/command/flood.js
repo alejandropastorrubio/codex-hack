@@ -32,9 +32,9 @@ const satFlood = (() => {
       const [x, y] = f.geometry.coordinates[0][0];
       const n = (Math.sin(x * 61 + 1.3) + Math.sin(y * 47 + 0.4) + Math.sin((x + y) * 113) * 0.6 + Math.sin((x - y) * 191) * 0.4) / 3;
       const level = Math.min(0.999, Math.max(0, 0.5 + 0.5 * n + (rand() - 0.5) * 0.25));
-      // About 60% of the patches never recede, so the map is never close to empty.
+      // About 45% of the patches never recede, so the map is never close to empty.
       const region = (x > 100.52 ? 1 : 0) + (y > 13.74 ? 2 : 0);
-      f.properties.k = rand() < 0.6 ? -1 : region * LEVELS + Math.floor(level * LEVELS);
+      f.properties.k = rand() < 0.45 ? -1 : region * LEVELS + Math.floor(level * LEVELS);
     }
   }
 
@@ -42,10 +42,10 @@ const satFlood = (() => {
   function visibility(t) {
     const out = ["match", ["get", "k"]];
     for (let r = 0; r < REGIONS; r++) {
-      // Water level between ~0.4 and ~1.1, on two waves (about 19 s and 8 s) with a different phase per region.
-      const w = 0.75 + 0.25 * Math.sin(t / 3 + r * 1.7) + 0.12 * Math.sin(t / 1.3 + r * 2.9);
+      // Water level between ~0.2 and ~1.1, on two waves (about 19 s and 8 s) with a different phase per region.
+      const w = 0.65 + 0.32 * Math.sin(t / 3 + r * 1.7) + 0.14 * Math.sin(t / 1.3 + r * 2.9);
       for (let l = 0; l < LEVELS; l++) {
-        const v = 0.3 + 0.7 * Math.max(0, Math.min(1, (w - l / LEVELS) * 6)); // dims, never fully gone
+        const v = 0.12 + 0.88 * Math.max(0, Math.min(1, (w - l / LEVELS) * 6)); // dims, never fully gone
         out.push(r * LEVELS + l, +v.toFixed(2));
       }
     }
