@@ -1,22 +1,28 @@
-"""Data types for call reports and incidents."""
+"""Data types for FloodLink call reports and incidents.
+
+Unknown is never zero: every count is an int or None (unknown).
+"""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any, Literal
 
-Category = Literal["fire", "hazard", "rescue", "other"]
-CATEGORIES: tuple[Category, ...] = ("fire", "hazard", "rescue", "other")
+Category = Literal["flood", "fire", "hazard", "other"]
+CATEGORIES: tuple[Category, ...] = ("flood", "fire", "hazard", "other")
 
 COLOURS: dict[str, str] = {
+    "flood": "blue",
     "fire": "red",
     "hazard": "yellow",
-    "rescue": "blue",
     "other": "grey",
 }
 
-BANGKOK_TZ = timezone(timedelta(hours=7), "Asia/Bangkok")
+Access = Literal["blocked", "open", "unknown"]
+Precision = Literal["exact_address", "street", "landmark", "district", "unknown"]
+Vulnerability = Literal["older_adult", "child", "disability", "pregnant", "medical"]
+VULNERABILITIES: tuple[Vulnerability, ...] = ("older_adult", "child", "disability", "pregnant", "medical")
 
 # A people count is a number, or None when the caller did not know or did not say.
 Count = int | None
@@ -39,20 +45,25 @@ def _parse_time(value: datetime | str) -> datetime:
     if not isinstance(value, datetime):
         raise ReportError("received_at", "received_at must be a datetime or ISO string")
     if value.tzinfo is None:
-        value = value.replace(tzinfo=BANGKOK_TZ)
+        # A naive time is the sender's local clock time (the stage laptop).
+        value = value.astimezone()
     return value
 
 
 @dataclass(frozen=True)
 class CallReport:
-    """One finished intake call, one field per question the agent asked."""
+    """One citizen call, as the intake agent hands it over.
+
+    The agent asks one question at a time, so each answer is its own field.
+    ``what`` holds anything else the caller said (danger, water, road access).
+    """
 
     call_id: str
     received_at: datetime
-    caller_name: str
-    what: str
     location: str
+    what: str = ""
     people: str = ""
+    caller_name: str = ""
     transcript: str | None = None
 
     def __post_init__(self) -> None:
@@ -61,10 +72,9 @@ class CallReport:
         if not (self.location or "").strip():
             raise ReportError("location")
         object.__setattr__(self, "received_at", _parse_time(self.received_at))
-        object.__setattr__(self, "caller_name", (self.caller_name or "").strip())
-        object.__setattr__(self, "what", (self.what or "").strip())
         object.__setattr__(self, "location", self.location.strip())
-        object.__setattr__(self, "people", (self.people or "").strip())
+        for name in ("what", "people", "caller_name"):
+            object.__setattr__(self, name, (getattr(self, name) or "").strip())
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> CallReport:
@@ -73,20 +83,32 @@ class CallReport:
         return cls(
             call_id=data.get("call_id") or "",
             received_at=data["received_at"],
-            caller_name=data.get("caller_name") or "",
-            what=data.get("what") or "",
             location=data.get("location") or "",
+            what=data.get("what") or "",
             people=data.get("people") or "",
+            caller_name=data.get("caller_name") or "",
             transcript=data.get("transcript"),
         )
 
 
 @dataclass(frozen=True)
-class Classification:
+class Evidence:
+    field: str
+    quote: str
+
+
+@dataclass(frozen=True)
+class Extraction:
+    """Facts pulled out of one report. None and "unknown" mean the caller did not say."""
+
     category: Category
     trapped: Count
     injured: Count
-    people_detail: str
+    vulnerability: tuple[Vulnerability, ...]
+    access: Access
+    water_level: str | None
+    immediate_danger: bool
+    evidence: tuple[Evidence, ...]
     source: Literal["model", "fallback"]
 
 
@@ -94,52 +116,51 @@ class Classification:
 class Location:
     lat: float | None
     lon: float | None
+    place_id: str | None
     place_name: str | None
-    source: Literal["gazetteer", "nominatim", "none"]
+    precision: Precision
+    simulated: bool = False
 
     @property
     def confirmed(self) -> bool:
         return self.lat is not None and self.lon is not None
 
+    @property
+    def is_building(self) -> bool:
+        return self.place_id is not None and self.precision == "exact_address"
+
+
+UNKNOWN_LOCATION = Location(None, None, None, None, "unknown")
+
 
 @dataclass(frozen=True)
 class IngestedReport:
+    report_id: str
     report: CallReport
-    classification: Classification
+    extraction: Extraction
     location: Location
-
-
-def combine_counts(values: list[Count]) -> Count:
-    """Highest number any caller gave, or None if nobody gave a number."""
-    numbers = [v for v in values if v is not None]
-    return max(numbers) if numbers else None
+    link_reason: str
 
 
 @dataclass
 class Incident:
     id: str
     category: Category
-    lat: float | None
-    lon: float | None
-    place_name: str | None
+    location: Location
     location_spoken: str
     reports: list[IngestedReport] = field(default_factory=list)
+    version: int = 1
+    possible_duplicate_of: str | None = None
+    status: Literal["open", "merged"] = "open"
+    merged_into: str | None = None
 
     @property
     def colour(self) -> str:
         return COLOURS[self.category]
 
     @property
-    def location_unconfirmed(self) -> bool:
-        return self.lat is None or self.lon is None
-
-    @property
-    def caller_count(self) -> int:
+    def report_count(self) -> int:
         return len(self.reports)
-
-    @property
-    def call_ids(self) -> list[str]:
-        return [r.report.call_id for r in self.reports]
 
     @property
     def first_report_at(self) -> datetime:
@@ -149,36 +170,18 @@ class Incident:
     def latest_report_at(self) -> datetime:
         return max(r.report.received_at for r in self.reports)
 
-    @property
-    def trapped(self) -> Count:
-        return combine_counts([r.classification.trapped for r in self.reports])
-
-    @property
-    def injured(self) -> Count:
-        return combine_counts([r.classification.injured for r in self.reports])
-
-    @property
-    def people_details(self) -> list[str]:
-        seen: list[str] = []
-        for r in self.reports:
-            detail = r.classification.people_detail.strip()
-            if detail and detail not in seen:
-                seen.append(detail)
-        return seen
-
-    @property
-    def severity(self) -> Literal["high", "medium"]:
-        if (self.trapped or 0) > 0 or (self.injured or 0) > 0:
-            return "high"
-        return "medium"
-
 
 @dataclass(frozen=True)
 class IngestResult:
-    status: Literal["new", "joined"]
+    status: Literal["new", "linked"]
+    report_id: str
     incident_id: str
-    caller_count: int
+    incident_version: int
+    report_count: int
     category: Category
     colour: str
+    priority: Literal["urgent_review", "review"]
+    possible_duplicate_of: str | None
     location_confirmed: bool
-    classification_source: Literal["model", "fallback"]
+    extraction_source: Literal["model", "fallback"]
+    reason: str

@@ -1,37 +1,49 @@
-"""Turn a spoken Thai location into coordinates.
+"""Turn a spoken location into coordinates from a curated, verified gazetteer.
 
-Local gazetteer first (fixtures/bangkok_places.json, works offline), then
-OpenStreetMap Nominatim limited to Bangkok. If both fail, the location is
-unconfirmed and the report is still accepted.
+Deterministic and offline: fixtures/bangkok_places.json. There is no call to a
+public geocoder (FloodLink context §7: do not send agent-driven requests to the
+public Nominatim endpoint). A location that matches nothing stays unconfirmed:
+no invented pin.
 """
 
 from __future__ import annotations
 
 import json
 import math
-import urllib.parse
-import urllib.request
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from .models import Location
+from .models import UNKNOWN_LOCATION, Location, Precision
 
 PLACES_PATH = Path(__file__).resolve().parents[3] / "fixtures" / "bangkok_places.json"
-NOMINATIM_URL = "https://nominatim.openstreetmap.org/search"
-NOMINATIM_TIMEOUT_S = 1.5
-USER_AGENT = "codex-hack-demo/0.1"
-# Greater Bangkok, as left,top,right,bottom for Nominatim's viewbox.
-BANGKOK_VIEWBOX = "100.30,13.96,100.95,13.49"
 
 
 @dataclass(frozen=True)
 class Place:
     id: str
-    name_th: str
+    name: str
     lat: float
     lon: float
+    precision: Precision
+    simulated: bool
     aliases: tuple[str, ...]
+    patterns: tuple[re.Pattern[str], ...]
+
+
+def normalise(text: str) -> str:
+    """Lowercase and drop all whitespace."""
+    return re.sub(r"\s+", "", text.lower())
+
+
+def alias_pattern(alias: str) -> re.Pattern[str]:
+    """Match an alias with any spacing ('ตลาด คลองเตย' = 'ตลาดคลองเตย'), and whole words for Latin script,
+    so 'building a' does not match inside 'building across the road'."""
+    body = r"\s*".join(re.escape(ch) for ch in normalise(alias))
+    left = r"(?<![a-z0-9])" if re.match(r"[a-z0-9]", normalise(alias)) else ""
+    right = r"(?![a-z0-9])" if re.search(r"[a-z0-9]$", normalise(alias)) else ""
+    return re.compile(left + body + right)
 
 
 @lru_cache(maxsize=4)
@@ -40,59 +52,36 @@ def load_places(path: Path = PLACES_PATH) -> tuple[Place, ...]:
     return tuple(
         Place(
             id=p["id"],
-            name_th=p["name_th"],
+            name=p["name"],
             lat=float(p["lat"]),
             lon=float(p["lon"]),
-            aliases=tuple(a.lower() for a in p["aliases"]),
+            precision=p.get("precision", "landmark"),
+            simulated=bool(p.get("simulated", False)),
+            aliases=tuple(normalise(a) for a in p["aliases"]),
+            patterns=tuple(alias_pattern(a) for a in p["aliases"]),
         )
         for p in data["places"]
     )
 
 
 def lookup_gazetteer(text: str, places: tuple[Place, ...] | None = None) -> Location | None:
-    """The place whose longest alias appears in the text."""
-    text = text.lower()
-    best: tuple[int, Place] | None = None
+    """The place with the longest matching alias. A building beats a landmark."""
+    haystack = text.lower()
+    best: tuple[tuple[int, int], Place] | None = None
     for place in places if places is not None else load_places():
-        for alias in place.aliases:
-            if alias in text and (best is None or len(alias) > best[0]):
-                best = (len(alias), place)
+        for alias, pattern in zip(place.aliases, place.patterns):
+            if alias and pattern.search(haystack):
+                rank = (1 if place.precision == "exact_address" else 0, len(alias))
+                if best is None or rank > best[0]:
+                    best = (rank, place)
     if best is None:
         return None
-    place = best[1]
-    return Location(lat=place.lat, lon=place.lon, place_name=place.name_th, source="gazetteer")
+    p = best[1]
+    return Location(lat=p.lat, lon=p.lon, place_id=p.id, place_name=p.name, precision=p.precision, simulated=p.simulated)
 
 
-def lookup_nominatim(text: str, timeout: float = NOMINATIM_TIMEOUT_S) -> Location | None:
-    query = urllib.parse.urlencode(
-        {
-            "q": text,
-            "format": "json",
-            "limit": 1,
-            "countrycodes": "th",
-            "viewbox": BANGKOK_VIEWBOX,
-            "bounded": 1,
-            "accept-language": "th",
-        }
-    )
-    request = urllib.request.Request(f"{NOMINATIM_URL}?{query}", headers={"User-Agent": USER_AGENT})
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            results = json.loads(response.read().decode("utf-8"))
-    except Exception:
-        return None
-    if not results:
-        return None
-    first = results[0]
-    name = (first.get("display_name") or "").split(",")[0].strip() or None
-    return Location(lat=float(first["lat"]), lon=float(first["lon"]), place_name=name, source="nominatim")
-
-
-def locate(text: str, use_network: bool = True) -> Location:
-    found = lookup_gazetteer(text)
-    if found is None and use_network:
-        found = lookup_nominatim(text)
-    return found or Location(lat=None, lon=None, place_name=None, source="none")
+def locate(text: str) -> Location:
+    return lookup_gazetteer(text) or UNKNOWN_LOCATION
 
 
 def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:

@@ -1,127 +1,175 @@
-from codex_hack.incidents.classify import classify_keywords
+import json
+import threading
+import time
+
+from codex_hack.incidents.classify import extract_keywords
 from codex_hack.incidents.models import Location
 from codex_hack.incidents.store import IncidentStore
 
 from .conftest import make_report
 
-FIRE = "ไฟไหม้ ควันเยอะมาก"
-GAS = "ได้กลิ่นแก๊สแรงมาก"
+
+def points_store(points):
+    """A store whose locator maps a location string straight to a place."""
+
+    def locator(text):
+        p = points.get(text)
+        if p is None:
+            return Location(None, None, None, None, "unknown")
+        lat, lon, precision = p
+        return Location(lat, lon, text, text, precision)
+
+    return IncidentStore(extractor=extract_keywords, locator=locator)
 
 
-def store_with_points(points: dict[str, tuple[float, float] | None]) -> IncidentStore:
-    """A store whose locator maps a location string straight to coordinates."""
+# --- the demo -------------------------------------------------------------------
 
-    def locator(text: str) -> Location:
-        point = points.get(text)
-        if point is None:
-            return Location(None, None, None, "none")
-        return Location(point[0], point[1], text, "gazetteer")
-
-    return IncidentStore(classifier=classify_keywords, locator=locator)
-
-
-def test_two_callers_one_fire(store, demo_calls):
-    first = store.ingest(demo_calls[0])
-    second = store.ingest(demo_calls[1])
-    assert first.status == "new"
-    assert second.status == "joined"
-    assert second.incident_id == first.incident_id
-    assert second.caller_count == 2
+def test_demo_two_callers_one_incident(store, demo_calls):
+    a = store.ingest(demo_calls[0])
+    b = store.ingest(demo_calls[1])
+    assert (a.status, b.status) == ("new", "linked")
+    assert b.incident_id == a.incident_id
+    assert b.report_count == 2 and b.incident_version == 2
+    assert "same building" in b.reason
+    assert a.priority == "urgent_review"  # alert on the first report, do not wait for the second
 
 
-def test_different_category_nearby_opens_new_incident():
-    # ~100 m apart
-    s = store_with_points({"a": (13.7200, 100.5600), "b": (13.7209, 100.5600)})
-    s.ingest(make_report("1", FIRE, "a"))
-    result = s.ingest(make_report("2", GAS, "b", minutes=1))
-    assert result.status == "new"
-    assert result.category == "hazard"
+def test_demo_counts_are_not_summed(store, demo_calls):
+    store.ingest(demo_calls[0])
+    store.ingest(demo_calls[1])
+    [inc] = store.list_incidents()
+    trapped = inc["facts"]["trapped"]
+    assert (trapped["value"], trapped["conflict"]) == (3, False)
+    assert [r["value"] for r in trapped["reports"]] == [3, 3]
 
 
-def test_same_category_far_away_opens_new_incident(store):
-    store.ingest(make_report("1", FIRE, "ตลาดคลองเตย"))
-    result = store.ingest(make_report("2", FIRE, "ตลาดนัดจตุจักร", minutes=2))
-    assert result.status == "new"
+def test_demo_access_is_attributed_to_caller_b(store, demo_calls):
+    store.ingest(demo_calls[0])
+    b = store.ingest(demo_calls[1])
+    [inc] = store.list_incidents()
+    access = inc["facts"]["access"]
+    assert access["value"] == "blocked"
+    assert access["reports"] == [{"report_id": b.report_id, "value": "blocked"}]
 
 
-def test_too_late_to_merge():
-    # ~200 m apart, 45 minutes later
-    s = store_with_points({"a": (13.7200, 100.5600), "b": (13.7218, 100.5600)})
-    s.ingest(make_report("1", FIRE, "a"))
-    assert s.ingest(make_report("2", FIRE, "b", minutes=45)).status == "new"
+def test_nearby_different_building_stays_separate(store, demo_calls):
+    results = [store.ingest(c) for c in demo_calls]
+    assert [r.status for r in results] == ["new", "linked", "new"]
+    assert "different building" in results[2].reason
+    assert results[2].possible_duplicate_of is None
+    assert len(store.list_incidents()) == 2
+
+
+# --- linking rules ----------------------------------------------------------------
+
+def test_landmark_only_reports_are_flagged_not_merged():
+    s = points_store({"near wat arun": (13.7439, 100.4885, "landmark"), "by the temple": (13.7441, 100.4886, "landmark")})
+    a = s.ingest(make_report("1", "near wat arun"))
+    b = s.ingest(make_report("2", "by the temple", minutes=1))
+    assert b.status == "new"
+    assert b.possible_duplicate_of == a.incident_id
+    assert "possible duplicate" in b.reason
+
+
+def test_far_away_is_unrelated():
+    s = points_store({"x": (13.70, 100.50, "exact_address"), "y": (13.80, 100.60, "exact_address")})
+    s.ingest(make_report("1", "x"))
+    r = s.ingest(make_report("2", "y", minutes=1))
+    assert (r.status, r.possible_duplicate_of) == ("new", None)
+
+
+def test_same_building_different_hazard_is_not_linked():
+    s = points_store({"x": (13.70, 100.50, "exact_address")})
+    s.ingest(make_report("1", "x", what="Flooding"))
+    r = s.ingest(make_report("2", "x", what="There is a fire", minutes=1))
+    assert r.status == "new" and r.category == "fire"
+
+
+def test_same_building_too_late():
+    s = points_store({"x": (13.70, 100.50, "exact_address")})
+    s.ingest(make_report("1", "x"))
+    assert s.ingest(make_report("2", "x", minutes=61)).status == "new"
 
 
 def test_window_counts_from_latest_report():
-    s = store_with_points({"a": (13.7200, 100.5600)})
-    s.ingest(make_report("1", FIRE, "a"))
-    s.ingest(make_report("2", FIRE, "a", minutes=25))
-    assert s.ingest(make_report("3", FIRE, "a", minutes=50)).status == "joined"
+    s = points_store({"x": (13.70, 100.50, "exact_address")})
+    s.ingest(make_report("1", "x"))
+    s.ingest(make_report("2", "x", minutes=50))
+    assert s.ingest(make_report("3", "x", minutes=100)).status == "linked"
 
 
-def test_nearest_incident_wins():
-    s = store_with_points({
-        "west": (13.7200, 100.5560),
-        "east": (13.7200, 100.5640),
-        "middle-east": (13.7200, 100.5615),
-    })
-    s.ingest(make_report("1", FIRE, "west"))
-    east = s.ingest(make_report("2", FIRE, "east", minutes=1))
-    result = s.ingest(make_report("3", FIRE, "middle-east", minutes=2))
-    assert result.status == "joined"
-    assert result.incident_id == east.incident_id
+def test_unconfirmed_location_never_links():
+    s = points_store({})
+    a = s.ingest(make_report("1", "somewhere"))
+    b = s.ingest(make_report("2", "somewhere", minutes=1))
+    assert (a.status, b.status) == ("new", "new")
+    assert not a.location_confirmed
+    assert s.list_incidents()[0]["location"]["unconfirmed"] is True
 
 
-def test_report_without_coordinates_always_opens_new_incident():
-    s = store_with_points({"a": (13.7200, 100.5600)})
-    s.ingest(make_report("1", FIRE, "a"))
-    first = s.ingest(make_report("2", FIRE, "somewhere", minutes=1))
-    second = s.ingest(make_report("3", FIRE, "somewhere", minutes=2))
-    assert (first.status, second.status) == ("new", "new")
-    assert not first.location_confirmed
-    assert s.list_incidents()[0]["location_unconfirmed"] is True
+def test_repeated_webhook_is_idempotent(store, demo_calls):
+    first = store.ingest(demo_calls[0])
+    again = store.ingest(demo_calls[0])
+    assert again == first
+    assert store.list_incidents()[0]["report_count"] == 1
 
 
-def test_second_caller_raises_severity(store, demo_calls):
+# --- conflicts and unknowns -------------------------------------------------------
+
+def test_conflicting_counts_stay_visible():
+    s = points_store({"x": (13.70, 100.50, "exact_address")})
+    s.ingest(make_report("1", "x", people="Three people are trapped"))
+    s.ingest(make_report("2", "x", people="Five people are trapped", minutes=1))
+    [inc] = s.list_incidents()
+    t = inc["facts"]["trapped"]
+    assert (t["value"], t["conflict"], t["min"], t["max"]) == (None, True, 3, 5)
+    assert inc["priority"] == "urgent_review"
+
+
+def test_unknown_is_not_zero():
+    s = points_store({"x": (13.70, 100.50, "exact_address")})
+    s.ingest(make_report("1", "x", what="The road is flooded", people="I don't know"))
+    [inc] = s.list_incidents()
+    assert inc["facts"]["trapped"]["value"] is None
+    assert inc["priority"] == "review"
+
+
+# --- operator merge, privacy, concurrency, JSON -------------------------------------
+
+def test_operator_can_merge_a_possible_duplicate():
+    s = points_store({"a": (13.7439, 100.4885, "landmark"), "b": (13.7441, 100.4886, "landmark")})
+    a = s.ingest(make_report("1", "a", people="Two people are trapped"))
+    b = s.ingest(make_report("2", "b", minutes=1, people="Two people are trapped"))
+    merged = s.merge(b.incident_id, a.incident_id)
+    assert merged["report_count"] == 2 and merged["version"] == 2
+    assert [i["id"] for i in s.list_incidents()] == [a.incident_id]
+    assert merged["facts"]["trapped"]["value"] == 2
+
+
+def test_names_are_private_by_default(store, demo_calls):
     store.ingest(demo_calls[0])
-    [only] = store.list_incidents()
-    assert only["severity"] == "medium"
-    assert only["trapped"] is None
-
-    store.ingest(demo_calls[1])
-    [fire] = store.list_incidents()
-    assert fire["trapped"] == 1
-    assert fire["severity"] == "high"
+    public = json.dumps(store.list_incidents())
+    assert "Somchai" not in public
+    assert "Somchai" in json.dumps(store.list_incidents(include_private=True))
 
 
-def test_no_numbers_given_stays_unknown(store):
-    store.ingest(make_report("1", FIRE, "ตลาดคลองเตย", people="ไม่แน่ใจครับ"))
-    store.ingest(make_report("2", FIRE, "แยกคลองเตย", minutes=1, people="ไม่รู้ค่ะ"))
-    [incident] = store.list_incidents()
-    assert (incident["trapped"], incident["injured"], incident["severity"]) == (None, None, "medium")
+def test_concurrent_first_callers_make_one_incident(demo_calls):
+    def slow(report):
+        time.sleep(0.05)
+        return extract_keywords(report)
+
+    s = IncidentStore(extractor=slow)
+    results = []
+    threads = [threading.Thread(target=lambda c=c: results.append(s.ingest(c))) for c in demo_calls[:2]]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(r.status for r in results) == ["linked", "new"]
+    assert len(s.list_incidents()) == 1
 
 
-def test_demo_calls_on_the_dashboard(store, demo_calls):
-    statuses = [store.ingest(c).status for c in demo_calls]
-    assert statuses == ["new", "joined", "new"]
-
-    incidents = store.list_incidents()
-    assert len(incidents) == 2
-    gas, fire = incidents  # newest first
-
-    assert fire["category"] == "fire" and fire["colour"] == "red"
-    assert fire["caller_count"] == 2 and fire["severity"] == "high"
-    assert fire["place_name"] == "ตลาดคลองเตย"
-    assert [c["name"] for c in fire["callers"]] == ["สมชาย", "มาลี"]
-    assert fire["callers"][1]["location"] == "แยกคลองเตยค่ะ ถนนพระรามสี่"
-
-    assert gas["category"] == "hazard" and gas["colour"] == "yellow"
-    assert gas["caller_count"] == 1 and gas["severity"] == "medium"
-    assert (gas["trapped"], gas["injured"]) == (0, 0)
-
-
-def test_incident_list_is_json_serialisable(store, demo_calls):
-    import json
-
+def test_incident_json_is_serialisable(store, demo_calls):
     for c in demo_calls:
         store.ingest(c)
     json.dumps(store.list_incidents(), ensure_ascii=False)

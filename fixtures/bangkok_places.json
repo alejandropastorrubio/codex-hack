@@ -1,20 +1,28 @@
 {
-  "_source": "Coordinates from OpenStreetMap Nominatim, checked 2026-11-28. Point landmarks only: road names are deliberately left out, because a long road alias would win over the landmark in a longest-match lookup.",
+  "_source": "Real landmarks: coordinates from OpenStreetMap Nominatim, looked up by hand on 2026-11-28 (no runtime calls). Places marked simulated=true are fictional demo buildings with test coordinates (FloodLink context §3). Point places only: road names are left out so a long road alias never wins over the landmark.",
   "places": [
-    {"id": "khlong-toei-market", "name_th": "ตลาดคลองเตย", "name_en": "Khlong Toei Market", "lat": 13.7181333, "lon": 100.5607199, "aliases": ["ตลาดคลองเตย", "khlong toei market", "klong toey market"]},
-    {"id": "khlong-toei-intersection", "name_th": "แยกคลองเตย", "name_en": "Khlong Toei Intersection", "lat": 13.7207989, "lon": 100.5576568, "aliases": ["แยกคลองเตย", "khlong toei intersection"]},
-    {"id": "qsncc", "name_th": "ศูนย์การประชุมแห่งชาติสิริกิติ์", "name_en": "Queen Sirikit National Convention Center", "lat": 13.7242403, "lon": 100.5587360, "aliases": ["ศูนย์การประชุมแห่งชาติสิริกิติ์", "ศูนย์สิริกิติ์", "qsncc"]},
-    {"id": "chatuchak-market", "name_th": "ตลาดนัดจตุจักร", "name_en": "Chatuchak Weekend Market", "lat": 13.8002651, "lon": 100.5511228, "aliases": ["ตลาดนัดจตุจักร", "ตลาดจตุจักร", "chatuchak market", "chatuchak weekend market"]},
-    {"id": "mo-chit-bts", "name_th": "สถานีรถไฟฟ้าหมอชิต", "name_en": "Mo Chit BTS Station", "lat": 13.8027222, "lon": 100.5538887, "aliases": ["สถานีรถไฟฟ้าหมอชิต", "บีทีเอสหมอชิต", "mo chit"]},
-    {"id": "bang-sue-grand", "name_th": "สถานีกลางกรุงเทพอภิวัฒน์", "name_en": "Krung Thep Aphiwat Central Terminal", "lat": 13.8039763, "lon": 100.5418646, "aliases": ["สถานีกลางกรุงเทพอภิวัฒน์", "สถานีกลางบางซื่อ", "bang sue grand station"]},
-    {"id": "lumphini-park", "name_th": "สวนลุมพินี", "name_en": "Lumphini Park", "lat": 13.7306004, "lon": 100.5415377, "aliases": ["สวนลุมพินี", "สวนลุม", "lumphini park"]},
-    {"id": "siam-paragon", "name_th": "สยามพารากอน", "name_en": "Siam Paragon", "lat": 13.7467785, "lon": 100.5349540, "aliases": ["สยามพารากอน", "พารากอน", "siam paragon"]},
-    {"id": "victory-monument", "name_th": "อนุสาวรีย์ชัยสมรภูมิ", "name_en": "Victory Monument", "lat": 13.7649310, "lon": 100.5382858, "aliases": ["อนุสาวรีย์ชัยสมรภูมิ", "อนุสาวรีย์ชัย", "victory monument"]},
-    {"id": "asok-intersection", "name_th": "แยกอโศกมนตรี", "name_en": "Asok Intersection", "lat": 13.7363615, "lon": 100.5612130, "aliases": ["แยกอโศกมนตรี", "แยกอโศก", "asok intersection"]},
-    {"id": "ratchaprasong-intersection", "name_th": "แยกราชประสงค์", "name_en": "Ratchaprasong Intersection", "lat": 13.7445215, "lon": 100.5402624, "aliases": ["แยกราชประสงค์", "ราชประสงค์", "ratchaprasong"]},
-    {"id": "pratunam-market", "name_th": "ตลาดประตูน้ำ", "name_en": "Pratunam Market", "lat": 13.7522704, "lon": 100.5405377, "aliases": ["ตลาดประตูน้ำ", "ประตูน้ำ", "pratunam"]},
-    {"id": "hua-lamphong", "name_th": "สถานีรถไฟกรุงเทพ (หัวลำโพง)", "name_en": "Hua Lamphong Station", "lat": 13.7406689, "lon": 100.5170030, "aliases": ["หัวลำโพง", "สถานีรถไฟกรุงเทพ", "hua lamphong"]},
-    {"id": "sanam-luang", "name_th": "สนามหลวง", "name_en": "Sanam Luang", "lat": 13.7551262, "lon": 100.4930555, "aliases": ["สนามหลวง", "sanam luang"]},
-    {"id": "khao-san-road", "name_th": "ถนนข้าวสาร", "name_en": "Khao San Road", "lat": 13.7589052, "lon": 100.4972746, "aliases": ["ถนนข้าวสาร", "ข้าวสาร", "khao san"]}
+    {"id": "demo-building-a", "name": "Demo Building A near Wat Arun", "lat": 13.7428, "lon": 100.4878, "precision": "exact_address", "simulated": true, "aliases": ["demo building a", "building a", "อาคาร a", "ตึก a"]},
+    {"id": "demo-building-b", "name": "Demo Building B near Wat Arun", "lat": 13.7442, "lon": 100.4868, "precision": "exact_address", "simulated": true, "aliases": ["demo building b", "building b", "อาคาร b", "ตึก b"]},
+
+    {"id": "wat-arun", "name": "Wat Arun", "lat": 13.7438976, "lon": 100.4885137, "precision": "landmark", "aliases": ["wat arun", "วัดอรุณ", "วัดอรุณราชวราราม", "temple of dawn"]},
+    {"id": "wat-arun-pier", "name": "Wat Arun Pier", "lat": 13.7449657, "lon": 100.4892081, "precision": "landmark", "aliases": ["wat arun pier", "ท่าเรือวัดอรุณ"]},
+    {"id": "tha-tien-pier", "name": "Tha Tien Pier", "lat": 13.7457897, "lon": 100.4903989, "precision": "landmark", "aliases": ["tha tien", "tha tian", "ท่าเตียน"]},
+    {"id": "wat-pho", "name": "Wat Pho", "lat": 13.7463456, "lon": 100.4927381, "precision": "landmark", "aliases": ["wat pho", "วัดโพธิ์", "วัดพระเชตุพน"]},
+
+    {"id": "khlong-toei-market", "name": "Khlong Toei Market", "lat": 13.7181333, "lon": 100.5607199, "precision": "landmark", "aliases": ["khlong toei market", "klong toey market", "klong toei market", "ตลาดคลองเตย"]},
+    {"id": "khlong-toei-intersection", "name": "Khlong Toei Intersection", "lat": 13.7207989, "lon": 100.5576568, "precision": "landmark", "aliases": ["khlong toei intersection", "แยกคลองเตย"]},
+    {"id": "qsncc", "name": "Queen Sirikit National Convention Center", "lat": 13.7242403, "lon": 100.5587360, "precision": "landmark", "aliases": ["queen sirikit", "qsncc", "ศูนย์การประชุมแห่งชาติสิริกิติ์", "ศูนย์การประชุมสิริกิติ์", "ศูนย์ประชุมสิริกิติ์", "ศูนย์สิริกิติ์", "สิริกิติ์"]},
+    {"id": "chatuchak-market", "name": "Chatuchak Weekend Market", "lat": 13.8002651, "lon": 100.5511228, "precision": "landmark", "aliases": ["chatuchak", "jatujak", "ตลาดนัดจตุจักร", "ตลาดจตุจักร", "สวนจตุจักร", "จตุจักร"]},
+    {"id": "mo-chit-bts", "name": "Mo Chit BTS Station", "lat": 13.8027222, "lon": 100.5538887, "precision": "landmark", "aliases": ["mo chit", "สถานีรถไฟฟ้าหมอชิต", "บีทีเอสหมอชิต", "หมอชิต"]},
+    {"id": "bang-sue-grand", "name": "Krung Thep Aphiwat Central Terminal", "lat": 13.8039763, "lon": 100.5418646, "precision": "landmark", "aliases": ["krung thep aphiwat", "bang sue grand station", "สถานีกลางกรุงเทพอภิวัฒน์", "สถานีกลางบางซื่อ"]},
+    {"id": "lumphini-park", "name": "Lumphini Park", "lat": 13.7306004, "lon": 100.5415377, "precision": "landmark", "aliases": ["lumphini", "lumpini", "สวนลุมพินี", "สวนลุม", "ลุมพินี"]},
+    {"id": "siam-paragon", "name": "Siam Paragon", "lat": 13.7467785, "lon": 100.5349540, "precision": "landmark", "aliases": ["siam paragon", "paragon", "สยามพารากอน", "พารากอน"]},
+    {"id": "victory-monument", "name": "Victory Monument", "lat": 13.7649310, "lon": 100.5382858, "precision": "landmark", "aliases": ["victory monument", "อนุสาวรีย์ชัยสมรภูมิ", "อนุสาวรีย์ชัย"]},
+    {"id": "asok-intersection", "name": "Asok Intersection", "lat": 13.7363615, "lon": 100.5612130, "precision": "landmark", "aliases": ["asok", "asoke", "แยกอโศกมนตรี", "แยกอโศก", "อโศก"]},
+    {"id": "ratchaprasong-intersection", "name": "Ratchaprasong Intersection", "lat": 13.7445215, "lon": 100.5402624, "precision": "landmark", "aliases": ["ratchaprasong", "แยกราชประสงค์", "ราชประสงค์"]},
+    {"id": "pratunam-market", "name": "Pratunam Market", "lat": 13.7522704, "lon": 100.5405377, "precision": "landmark", "aliases": ["pratunam", "ตลาดประตูน้ำ", "ประตูน้ำ"]},
+    {"id": "hua-lamphong", "name": "Hua Lamphong Station", "lat": 13.7406689, "lon": 100.5170030, "precision": "landmark", "aliases": ["hua lamphong", "หัวลำโพง", "สถานีรถไฟกรุงเทพ"]},
+    {"id": "sanam-luang", "name": "Sanam Luang", "lat": 13.7551262, "lon": 100.4930555, "precision": "landmark", "aliases": ["sanam luang", "สนามหลวง"]},
+    {"id": "khao-san-road", "name": "Khao San Road", "lat": 13.7589052, "lon": 100.4972746, "precision": "landmark", "aliases": ["khao san", "khaosan", "ถนนข้าวสาร", "ข้าวสาร"]}
   ]
 }

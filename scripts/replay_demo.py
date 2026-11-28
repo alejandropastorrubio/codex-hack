@@ -1,19 +1,22 @@
-"""Replay the three demo calls through incident grouping and print what happens.
+"""Replay the FloodLink demo calls through incident linking and print what happens.
 
     uv run python scripts/replay_demo.py            # model if OPENAI_API_KEY is set, else keywords
-    uv run python scripts/replay_demo.py --offline  # keywords + local gazetteer only, no network
+    uv run python scripts/replay_demo.py --offline  # keywords only, no network at all
     uv run python scripts/replay_demo.py --json     # also print the full incident JSON
+    uv run python scripts/replay_demo.py --stage    # only the two stage calls (A and B)
+
+Replay never places calls. It prints the operator briefing the agent would read.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import logging
 from datetime import timedelta
 from pathlib import Path
 
-from codex_hack.incidents.classify import classify, classify_keywords
-from codex_hack.incidents.geocode import locate
+from codex_hack.incidents.classify import extract, extract_keywords
 from codex_hack.incidents.models import CallReport
 from codex_hack.incidents.store import IncidentStore
 
@@ -22,39 +25,38 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "demo_calls.json"
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--offline", action="store_true", help="no model, no Nominatim")
+    parser.add_argument("--offline", action="store_true", help="keyword extraction only, no network")
     parser.add_argument("--json", action="store_true", help="print the full incident JSON")
+    parser.add_argument("--stage", action="store_true", help="only the two stage calls")
     args = parser.parse_args()
+    logging.basicConfig(level=logging.WARNING, format="  ! %(message)s")
 
-    store = IncidentStore(
-        classifier=classify_keywords if args.offline else classify,
-        locator=(lambda text: locate(text, use_network=False)) if args.offline else locate,
-    )
+    store = IncidentStore(extractor=extract_keywords if args.offline else extract)
     calls = [CallReport.from_dict(c) for c in json.loads(FIXTURE.read_text(encoding="utf-8"))["calls"]]
+    if args.stage:
+        calls = calls[:2]
 
     print("Calls")
     for call in calls:
-        result = store.ingest(call)
-        print(
-            f"  {call.received_at:%H:%M:%S}  {call.caller_name:<10} -> {result.status:<6} "
-            f"{result.incident_id}  {result.category}/{result.colour}  callers={result.caller_count}  "
-            f"[{result.classification_source}]"
-        )
+        r = store.ingest(call)
+        print(f"  {call.received_at:%H:%M:%S}  {call.call_id:<15} -> {r.status:<6} {r.incident_id} v{r.incident_version}"
+              f"  {r.category}/{r.colour}  {r.priority}  [{r.extraction_source}]")
+        print(f"      {r.reason}")
 
-    now = calls[0].received_at + timedelta(minutes=3)
+    now = calls[0].received_at + timedelta(minutes=2)
     incidents = store.list_incidents(now)
     print(f"\n{len(calls)} calls -> {len(incidents)} incidents")
     for inc in incidents:
-        print(
-            f"  {inc['id']}  {inc['colour']:<6} {inc['category']:<6} {inc['place_name']}  "
-            f"callers={inc['caller_count']} trapped={inc['trapped']} injured={inc['injured']} "
-            f"severity={inc['severity']}"
-        )
+        f = inc["facts"]
+        print(f"  {inc['id']}  {inc['colour']:<5} {inc['category']:<6} {inc['location']['place_name']}"
+              f"  reports={inc['report_count']} trapped={f['trapped']['value']}"
+              f"{' (conflict)' if f['trapped']['conflict'] else ''} access={f['access']['value']} {inc['priority']}")
 
-    fire = next((i for i in incidents if i["category"] == "fire"), None)
-    if fire:
-        print(f"\nBriefing for {fire['id']} ({len(fire['briefing'])} chars, read 3 min after the first call):")
-        print(f"  {fire['briefing']}")
+    main_incident = incidents[-1] if incidents else None
+    if main_incident:
+        snap = store.briefing(main_incident["id"], now)
+        print(f"\nOperator briefing for {snap['incident_id']} v{snap['version']} ({len(snap['text'])} chars):")
+        print(f"  {snap['text']}")
 
     if args.json:
         print("\nIncident JSON:")

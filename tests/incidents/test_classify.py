@@ -1,63 +1,99 @@
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
 
 from codex_hack.incidents.classify import (
-    classify,
     classify_category_keywords,
-    parse_people_keywords,
+    extract,
+    extract_keywords,
+    parse_number,
 )
-from codex_hack.incidents.models import COLOURS
 
 from .conftest import make_report
 
 
+def kw(what="", people=""):
+    return extract_keywords(make_report("k", "Wat Arun", what=what, people=people))
+
+
 @pytest.mark.parametrize(
-    "what, category",
+    "text, category",
     [
-        ("ไฟไหม้ครับ! ห้องแถวไฟไหม้ ควันดำเต็มไปหมดเลยครับ", "fire"),
-        ("ตึกแถวไฟไหม้ค่ะ ควันเยอะมาก", "fire"),
-        ("ได้กลิ่นแก๊สแรงมากครับ ถังแก๊สร้านก๋วยเตี๋ยวรั่ว", "hazard"),
-        ("มีคนติดอยู่ในลิฟต์", "rescue"),
-        ("แมวขึ้นต้นไม้ลงไม่ได้", "other"),
+        ("The water is rising fast", "flood"),
+        ("น้ำท่วมถึงเอวแล้วค่ะ", "flood"),
+        ("There is a fire and a lot of smoke", "fire"),
+        ("ไฟไหม้ห้องแถว", "fire"),
+        ("I can smell gas, there's a gas leak", "hazard"),
+        ("There is no fire but I smell gas", "hazard"),
+        ("A cat is stuck in a tree", "other"),
     ],
 )
-def test_keyword_categories(what, category):
-    assert classify_category_keywords(what) == category
+def test_categories(text, category):
+    assert classify_category_keywords(text) == category
 
 
-def test_colours_are_fixed():
-    assert COLOURS == {"fire": "red", "hazard": "yellow", "rescue": "blue", "other": "grey"}
+# --- people trapped / injured -----------------------------------------------
+
+def test_demo_caller_a():
+    e = kw("The water is rising fast. The ground floor is flooded.",
+           "Three people are trapped upstairs, including an elderly woman.")
+    assert (e.category, e.trapped, e.injured) == ("flood", 3, None)
+    assert e.vulnerability == ("older_adult",)
+    assert e.immediate_danger
+    assert e.water_level and "ground floor" in e.water_level
 
 
-def test_caller_reports_a_trapped_person():
-    trapped, injured, detail = parse_people_keywords("มีค่ะ! มีคุณยายติดอยู่ชั้นสอง ลงมาไม่ได้ค่ะ")
-    assert trapped == 1  # "สอง" is the floor, not a count
-    assert injured is None
-    assert "ชั้นสอง" in detail
-    assert "คุณยาย" in detail
+def test_demo_caller_b():
+    e = kw("The main road is flooded and blocked. Cars can't get in.", "I can see three people upstairs at the window.")
+    assert (e.trapped, e.access) == (3, "blocked")
+    assert any(ev.field == "access" for ev in e.evidence)
 
 
-def test_caller_is_unsure():
-    assert parse_people_keywords("ไม่แน่ใจครับ เห็นคนวิ่งออกมาหลายคน") == (None, None, "")
+@pytest.mark.parametrize(
+    "people, trapped, injured",
+    [
+        ("No one is trapped, we are all on the second floor and safe.", 0, None),
+        ("Two people are trapped, one person is injured.", 2, 1),
+        ("One is injured, two are trapped upstairs", 2, 1),
+        ("My grandmother is stuck on the 2nd floor", 1, None),
+        ("Room 305, two people trapped", 2, None),
+        ("I think someone is trapped", None, None),
+        ("Several people are trapped", None, None),
+        ("Twelve people are stuck on the roof", 12, None),
+        ("not sure", None, None),
+        ("No", 0, 0),
+        ("", None, None),
+        ("มีคุณยายติดอยู่ชั้นสอง ลงมาไม่ได้ค่ะ", 1, None),
+        ("มีคนติดอยู่สิบสองคน", 12, None),
+        ("มีคนติดอยู่ยี่สิบคน", 20, None),
+        ("น่าจะมีคนติดอยู่", None, None),
+        ("ไม่มีใครติด ทุกคนออกมาแล้ว", 0, None),
+        ("ห้อง 305 คนติดอยู่", None, None),
+    ],
+)
+def test_people_counts(people, trapped, injured):
+    e = kw("Flooding here.", people)
+    assert (e.trapped, e.injured) == (trapped, injured)
 
 
-def test_caller_says_nobody():
-    assert parse_people_keywords("ไม่มีครับ คนออกมาหมดแล้ว")[:2] == (0, 0)
+def test_vague_count_is_still_urgent():
+    e = kw("Flooding.", "Several people are trapped")
+    assert e.trapped is None and e.immediate_danger
 
 
-def test_no_answer_is_unknown():
-    assert parse_people_keywords("") == (None, None, "")
+@pytest.mark.parametrize("token, value", [("12", 12), ("๓", 3), ("three", 3), ("สิบสอง", 12), ("ยี่สิบเอ็ด", 21), ("สาม", 3), ("ยี่", None)])
+def test_parse_number(token, value):
+    assert parse_number(token) == value
 
 
-def test_stated_count():
-    trapped, injured, _ = parse_people_keywords("มีคนติดอยู่สามคน ไม่มีใครเจ็บ")
-    assert (trapped, injured) == (3, 0)
+# --- model path ---------------------------------------------------------------
 
-
-def _fake_client(payload=None, error=None):
+def _client(payload=None, error=None, delay=0.0):
     def create(**kwargs):
+        if delay:
+            time.sleep(delay)
         if error:
             raise error
         return SimpleNamespace(output_text=json.dumps(payload))
@@ -65,28 +101,44 @@ def _fake_client(payload=None, error=None):
     return SimpleNamespace(responses=SimpleNamespace(create=create))
 
 
-def test_model_result_is_used_when_available():
-    report = make_report("m1", "ตึกแถวไฟไหม้", "แยกคลองเตย", people="มีคุณยายติดอยู่ชั้นสอง")
-    client = _fake_client({"category": "fire", "trapped": 1, "injured": None, "people_detail": "คุณยาย ชั้นสอง"})
-    result = classify(report, client=client)
-    assert result.source == "model"
-    assert (result.category, result.trapped, result.injured) == ("fire", 1, None)
+GOOD = {
+    "category": "flood", "trapped": 3, "injured": None, "vulnerability": ["older_adult"], "access": "unknown",
+    "water_level": None, "immediate_danger": True,
+    "evidence": [{"field": "people_reported_trapped", "quote": "Three people are trapped upstairs"},
+                 {"field": "vulnerability", "quote": "a quote the caller never said"}],
+}
+REPORT = make_report("m", "Demo Building A", what="Water rising", people="Three people are trapped upstairs, including an elderly woman.")
 
 
-def test_falls_back_when_model_fails():
-    report = make_report("m2", "ได้กลิ่นแก๊สแรงมาก ถังแก๊สร้านก๋วยเตี๋ยวรั่ว", "ตลาดนัดจตุจักร", people="ไม่มีครับ")
-    result = classify(report, client=_fake_client(error=TimeoutError("slow wifi")))
-    assert result.source == "fallback"
-    assert result.category == "hazard"
+def test_model_result_is_used_and_quotes_are_checked():
+    e = extract(REPORT, client=_client(GOOD))
+    assert e.source == "model"
+    assert (e.category, e.trapped) == ("flood", 3)
+    assert [ev.quote for ev in e.evidence] == ["Three people are trapped upstairs"]
 
 
-def test_falls_back_on_bad_model_output():
-    report = make_report("m3", "ไฟไหม้", "สนามหลวง")
-    result = classify(report, client=_fake_client({"category": "explosion", "trapped": None, "injured": None, "people_detail": ""}))
-    assert result.source == "fallback"
-    assert result.category == "fire"
+def test_model_counts_are_range_checked():
+    e = extract(REPORT, client=_client(dict(GOOD, trapped=-1, injured=True)))
+    assert (e.trapped, e.injured) == (None, None)
+
+
+def test_falls_back_when_model_fails(caplog):
+    e = extract(REPORT, client=_client(error=RuntimeError("bad model name")))
+    assert e.source == "fallback" and e.trapped == 3
+    assert "model extraction failed" in caplog.text
+
+
+def test_falls_back_when_model_is_slow(caplog):
+    start = time.monotonic()
+    e = extract(REPORT, client=_client(GOOD, delay=1.0), deadline_s=0.2)
+    assert e.source == "fallback"
+    assert time.monotonic() - start < 0.8
+    assert "longer than" in caplog.text
+
+
+def test_falls_back_on_bad_category():
+    assert extract(REPORT, client=_client(dict(GOOD, category="tsunami"))).source == "fallback"
 
 
 def test_falls_back_without_api_key():
-    report = make_report("m4", "ไฟไหม้", "สนามหลวง")
-    assert classify(report, client=None).source == "fallback"
+    assert extract(REPORT, client=None).source == "fallback"

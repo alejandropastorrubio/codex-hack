@@ -1,86 +1,91 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-from codex_hack.incidents.briefing import MAX_CHARS, UNKNOWN_PEOPLE_TH, clean_spoken
+from codex_hack.incidents.briefing import MAX_CHARS
 
 from .conftest import T0, make_report
+from .test_store import points_store
 
-THREE_MIN_LATER = T0 + timedelta(minutes=3)
-
-
-def _ingest_fire(store, demo_calls):
-    store.ingest(demo_calls[0])
-    return store.ingest(demo_calls[1]).incident_id
+TWO_MIN = T0 + timedelta(minutes=2)
 
 
-def test_demo_fire_briefing(store, demo_calls):
-    incident_id = _ingest_fire(store, demo_calls)
-    text = store.briefing(incident_id, THREE_MIN_LATER)
-    parts = [
-        "ไฟไหม้",
-        "ตรงข้ามตลาดคลองเตย ถนนพระรามสี่",
-        "มีผู้แจ้ง 2 ราย",
-        "3 นาทีที่แล้ว",
-        "มีผู้ติดค้าง 1 คน",
-        "ชั้นสอง",
-        "ระดับความรุนแรงสูง",
-    ]
-    for part in parts:
+def _demo(store, demo_calls, n=2):
+    for c in demo_calls[:n]:
+        store.ingest(c)
+    return "INC-001"
+
+
+def test_demo_operator_briefing(store, demo_calls):
+    snap = store.briefing(_demo(store, demo_calls), TWO_MIN)
+    text = snap["text"]
+    assert snap["version"] == 2
+    for part in [
+        "Two callers report three people trapped at Demo Building A near Wat Arun.",
+        "Caller one reports an elderly person",
+        "Caller two reports blocked road access.",
+        "First report two minutes ago.",
+        "not verified on site",
+        "Recommend a water-rescue unit.",
+        "Incident INC-001 is on your dashboard.",
+    ]:
         assert part in text, part
-    # Stated in the order the spec asks for.
-    positions = [text.index(p) for p in parts if p != "ชั้นสอง"]
-    assert positions == sorted(positions)
-    assert "ครับ" not in text
+    assert "six" not in text  # never summed
 
 
-def test_nobody_knew_about_people(store):
-    store.ingest(make_report("1", "ไฟไหม้", "ตลาดคลองเตย", people="ไม่แน่ใจครับ"))
-    [incident] = store.list_incidents(THREE_MIN_LATER)
-    assert UNKNOWN_PEOPLE_TH in incident["briefing"]
-    assert "คน" not in incident["briefing"].replace(UNKNOWN_PEOPLE_TH, "")
+def test_briefing_names_no_unit_and_no_eta(store, demo_calls):
+    text = store.briefing(_demo(store, demo_calls), TWO_MIN)["text"].lower()
+    assert "water rescue 01" not in text and "eta" not in text and "on their way" not in text
 
 
-def test_same_incident_same_briefing(store, demo_calls):
-    incident_id = _ingest_fire(store, demo_calls)
-    assert store.briefing(incident_id, THREE_MIN_LATER) == store.briefing(incident_id, THREE_MIN_LATER)
+def test_single_caller_briefing(store, demo_calls):
+    text = store.briefing(_demo(store, demo_calls, n=1), T0 + timedelta(seconds=30))["text"]
+    assert text.startswith("One caller reports three people trapped")
+    assert "The caller reports an elderly person" in text
+    assert "less than a minute ago" in text
 
 
-def test_many_callers_stay_short(store):
-    for i in range(12):
-        store.ingest(make_report(
-            f"c{i}",
-            "ไฟไหม้ ควันเยอะ",
-            "ตลาดคลองเตย ถนนพระรามสี่ ฝั่งตรงข้ามร้านขายของชำที่มีป้ายสีเขียวขนาดใหญ่ใกล้กับทางเข้าซอยเล็ก ๆ" * 3,
-            minutes=i,
-            people=f"มีเด็กติดอยู่ชั้น{i + 1}" if i % 2 else "มีคุณยายติดอยู่ชั้นสอง",
-        ))
-    [incident] = store.list_incidents(T0 + timedelta(minutes=15))
-    text = incident["briefing"]
-    assert len(text) <= MAX_CHARS
-    for part in ["ไฟไหม้", "ตลาดคลองเตย", "มีผู้แจ้ง 12 ราย", "มีผู้ติดค้าง 1 คน", "ระดับความรุนแรงสูง"]:
-        assert part in text, part
+def test_unknown_people_are_said_to_be_unknown():
+    s = points_store({"x": (13.70, 100.50, "landmark")})
+    r = s.ingest(make_report("1", "x", what="The road is flooded", people="I don't know"))
+    text = s.briefing(r.incident_id, TWO_MIN)["text"]
+    assert "did not say whether anyone is trapped" in text
+    assert "approximate, near a landmark" in text
 
 
-def test_briefing_updates_after_merge(store, demo_calls):
+def test_conflict_is_spoken():
+    s = points_store({"x": (13.70, 100.50, "exact_address")})
+    s.ingest(make_report("1", "x", people="Three people are trapped"))
+    r = s.ingest(make_report("2", "x", minutes=1, people="Five people are trapped"))
+    text = s.briefing(r.incident_id, TWO_MIN)["text"]
+    assert "disagree on how many: three and five" in text
+
+
+def test_possible_duplicate_is_spoken():
+    s = points_store({"a": (13.7439, 100.4885, "landmark"), "b": (13.7441, 100.4886, "landmark")})
+    s.ingest(make_report("1", "a"))
+    r = s.ingest(make_report("2", "b", minutes=1))
+    assert "may be the same incident as INC-001" in s.briefing(r.incident_id, TWO_MIN)["text"]
+
+
+def test_snapshot_is_stable_and_versioned(store, demo_calls):
     store.ingest(demo_calls[0])
-    [before] = store.list_incidents(THREE_MIN_LATER)
+    v1 = store.briefing("INC-001", TWO_MIN)
+    assert v1 == store.briefing("INC-001", TWO_MIN)
     store.ingest(demo_calls[1])
-    [after] = store.list_incidents(THREE_MIN_LATER)
-    assert "มีผู้แจ้ง 1 ราย" in before["briefing"]
-    assert "มีผู้แจ้ง 2 ราย" in after["briefing"]
-    assert "ติดค้าง 1 คน" not in before["briefing"]
-    assert "ติดค้าง 1 คน" in after["briefing"]
+    v2 = store.briefing("INC-001", TWO_MIN)
+    assert (v1["version"], v2["version"]) == (1, 2)
+    assert "blocked road access" not in v1["text"] and "blocked road access" in v2["text"]
 
 
-def test_under_a_minute():
-    from codex_hack.incidents.briefing import _minutes_ago
-
-    assert _minutes_ago(T0, T0 + timedelta(seconds=20)) == "รายแรกเมื่อไม่ถึงหนึ่งนาทีที่แล้ว"
-    assert _minutes_ago(T0, T0 - timedelta(minutes=5)) == "รายแรกเมื่อไม่ถึงหนึ่งนาทีที่แล้ว"
-
-
-def test_clean_spoken_keeps_words_with_particle_letters():
-    assert clean_spoken("ตรงข้ามตลาดคลองเตยครับ ถนนพระรามสี่") == "ตรงข้ามตลาดคลองเตย ถนนพระรามสี่"
-    assert clean_spoken("คะแนนดีค่ะ!") == "คะแนนดี"
+def test_many_callers_stay_short():
+    s = points_store({"x": (13.70, 100.50, "exact_address")})
+    for i in range(15):
+        s.ingest(make_report(f"c{i}", "x", minutes=i, what="Water is waist-deep and the road is blocked",
+                             people="Two people are trapped with a baby and a person in a wheelchair, one person is injured"))
+    [inc] = s.list_incidents(T0 + timedelta(minutes=20))
+    text = inc["briefing"]["text"]
+    assert len(text) <= MAX_CHARS
+    assert "Fifteen callers report two people trapped" in text
+    assert "Recommend a water-rescue unit." in text
 
 
 def test_public_api_round_trip(demo_calls):
@@ -88,8 +93,8 @@ def test_public_api_round_trip(demo_calls):
 
     incidents.reset()
     try:
-        results = [incidents.ingest(c) for c in demo_calls]
-        assert [r.status for r in results] == ["new", "joined", "new"]
-        assert len(incidents.list_incidents(datetime.fromisoformat("2026-11-28T14:05:00+07:00"))) == 2
+        results = [incidents.ingest(c) for c in demo_calls[:2]]
+        assert [r.status for r in results] == ["new", "linked"]
+        assert incidents.briefing("INC-001", TWO_MIN)["version"] == 2
     finally:
         incidents.reset()

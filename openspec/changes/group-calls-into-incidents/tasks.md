@@ -2,37 +2,38 @@
 
 ## 1. Setup and fixtures
 
-- [x] 1.1 Add `openai` as a dependency and `pytest` as a dev dependency (`uv add openai`, `uv add --dev pytest`). Add `OPENAI_MODEL=` to `.env.example`. Verify that `uv run pytest` runs (no tests collected yet is fine).
-- [x] 1.2 Create `fixtures/demo_calls.json` with the three calls from `docs/demo-script.md` (สมชาย, มาลี, นิรันดร์), with Malee's call 60 s after Somchai's and Niran's 90 s after that. Verify that it loads with `json.load` and has 3 records with every `CallReport` field.
-- [x] 1.3 Create `fixtures/bangkok_places.json` with the demo landmarks and their aliases (ตลาดคลองเตย, แยกคลองเตย, ตลาดนัดจตุจักร) plus about 10 common Bangkok landmarks. สถานีคลองเตย and ประตูหนึ่ง were dropped because OpenStreetMap could not confirm them, and Niran's location resolves through ตลาดนัดจตุจักร. Check each coordinate on a map. Verify that ตลาดคลองเตย and แยกคลองเตย are within 500 m of each other.
+- [x] 1.1 Add `openai` as a dependency and `pytest` as a dev dependency, and add `OPENAI_MODEL=` to `.env.example`. Verify that `uv run pytest` runs.
+- [x] 1.2 Write `fixtures/demo_calls.json` with FloodLink callers A and B (same building) and check caller C (a nearby, different building). All fictional. Verify that it loads and every record builds a `CallReport`.
+- [x] 1.3 Write `fixtures/bangkok_places.json` with Wat Arun-area landmarks checked against OpenStreetMap by hand, two `simulated` demo buildings about 190 m apart, and the earlier Bangkok landmarks. Verify with `test_geocode.py`.
 
-## 2. Models and classification
+## 2. Extraction
 
-- [x] 2.1 Write `src/codex_hack/incidents/models.py` with `CallReport`, `Incident`, `IngestResult` and the category-to-colour map. Rejecting an empty `call_id` or `location` must raise an error that names the field. Verify with a test in `tests/incidents/test_models.py`.
-- [x] 2.2 Write `classify.py` with the Thai keyword fallback (category, trapped, injured, people detail). Verify with tests covering: ห้องแถว and ตึกแถว both → fire; the gas line → hazard; "ไม่แน่ใจ" → unknown; "ไม่มี" → 0; "คุณยายติดอยู่ชั้นสอง" → trapped 1.
-- [ ] 2.3 Add the OpenAI structured-output path with a 2.5 s timeout, falling back to keywords and setting `classification_source`. Verify with a test that mocks a model failure and checks that the fallback was used, plus one manual run against the real API on the three demo calls.
+- [x] 2.1 Write `models.py`: report, extraction, location, incident and result types. Rejected reports name the missing field; naive times are read as local. Verify with `test_models.py`.
+- [x] 2.2 Write the keyword extractor: hazard, trapped and injured counts (clause-local, hedges, vague amounts, negations, floor numbers, Thai numbers), vulnerability, access, water level, danger and evidence quotes. Verify with `test_classify.py`.
+- [x] 2.3 Write the model path: strict schema, a 3.5 s deadline in a worker thread, logged fallback, quote provenance check, range-checked counts. Verify with tests that mock failure, slowness and bad output.
+- [ ] 2.4 Run `uv run python scripts/replay_demo.py` once with a real `OPENAI_API_KEY` and confirm that the calls show `[model]` and the same incidents as `--offline`.
 
-## 3. Geocoding
+## 3. Location
 
-- [x] 3.1 Write `geocode.py`: gazetteer lookup (longest alias wins) with Nominatim as fallback (Bangkok area only, 1.5 s timeout) and `location_unconfirmed` when both fail. Verify with offline tests: all three demo locations resolve from the gazetteer, an unknown place gets no coordinates and the flag, and the Nominatim call is mocked.
+- [x] 3.1 Write `geocode.py`: gazetteer only, spacing-tolerant, whole words for Latin script, building beats landmark, precision and simulated flags, no network. Verify with `test_geocode.py`.
 
-## 4. Matching and merging
+## 4. Linking and facts
 
-- [x] 4.1 Write `store.py` with `IncidentStore.ingest`: the 500 m / 30 min / same-category rule, nearest wins, and no coordinates always means a new incident. Verify with tests for every scenario under "Attach each report to an incident".
-- [x] 4.2 Combine facts on merge: caller count, call ids, first and latest times, the highest trapped and injured counts (keeping `unknown`), and severity. Verify with tests for "Combine facts across callers".
-- [x] 4.3 Add `list_incidents()` (JSON-ready, newest first, including each caller's name and spoken location). Verify with a test that ingests the three demo calls and checks the 2-incident result in "Demo calls on the dashboard".
+- [x] 4.1 Write the linking rule in `store.py`: same building plus hazard within 60 min links; nearby without the same building is a possible duplicate; a different building or an unconfirmed location never links; each decision returns a reason; ingest is idempotent per call. Verify with `test_store.py`.
+- [x] 4.2 Combine facts with provenance, no sums, conflicts, blocked access and `urgent_review` from the first report. Verify with the conflict and unknown tests.
+- [x] 4.3 Add operator `merge`, `list_incidents` (private by default) and the thread-safety test. Verify with `test_store.py`.
 
-## 5. Briefing
+## 5. Operator briefing
 
-- [x] 5.1 Write `briefing.py` with the Thai template (type, location, callers, minutes ago, people, severity), the unknown-people phrase and the 400-character limit. Verify with tests for every scenario in the `incident-briefing` spec.
-- [x] 5.2 Include the current briefing in each incident's JSON, and expose `ingest`, `list_incidents` and `briefing` from `codex_hack.incidents`. Verify with a test that the briefing changes after Malee's call joins.
+- [x] 5.1 Write the English briefing template in `briefing.py`, with caller-credited details, unknowns, conflicts, location precision, a recommended kind of unit only, and the 600-character limit. Verify with `test_briefing.py`.
+- [x] 5.2 Add the versioned snapshot `briefing(incident_id)` and expose `ingest`, `briefing`, `list_incidents`, `merge` and `reset`. Verify with the snapshot and public API tests.
 
 ## 6. Demo check
 
-- [x] 6.1 Write `scripts/replay_demo.py`, which feeds `fixtures/demo_calls.json` through `ingest` one call at a time and prints each ingest result, the incident JSON and the Khlong Toei briefing. Verify that `uv run python scripts/replay_demo.py` prints `new`, `joined`, `new`, then 2 incidents, then a briefing that mentions 2 callers and 1 trapped.
-- [x] 6.2 Run `uv run pytest` and `openspec validate --all`, and check that both pass. Add a line to `docs/codex-usage.md` for any part built with Codex.
+- [x] 6.1 Update `scripts/replay_demo.py` for FloodLink. Verify that `--offline` prints `new`, `linked`, `new`, then 2 incidents, then the stage 3 briefing.
+- [ ] 6.2 Run `uv run pytest` and `openspec validate --all --strict` and check that both pass. Log Codex-built parts in `docs/codex-usage.md`.
 
 ## Workflow follow-up
 
-- Share the `CallReport` fields with the Twilio teammate and the incident JSON shape with the dashboard teammate before task 4 is done.
-- Archive the change once the demo flow works end to end.
+- Send the voice teammate the `ingest` contract (ISO times with an offset; call `ingest` as soon as location and danger are known) and the dashboard teammate the incident JSON.
+- Archive the change once the end-to-end demo works.

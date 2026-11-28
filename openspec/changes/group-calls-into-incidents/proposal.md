@@ -2,30 +2,31 @@
 
 ## Why
 
-When a fire breaks out in Bangkok, many residents call about the same building, and the fire crew needs one clear picture, not ten repeated calls. Our AI agent answers every call. This change condenses calls about the same event into one incident, so Bangkok residents get a fast answer and fire and rescue crews get one briefing.
+In a Bangkok flood, several people call about the same building with overlapping, sometimes contradictory facts. The command operator needs one incident per emergency, with every caller's evidence kept, and must never see six trapped when two callers saw the same three. This is FloodLink's incident-intelligence step (`docs/floodlink-context.md`), serving Bangkok residents who call and the operator who approves a water rescue.
 
 ## What Changes
 
-- Classify each finished intake report (name, what, where, people) as fire (red), hazard (yellow), rescue (blue) or other (grey).
-- Turn the spoken Thai location into map coordinates.
-- Join an open incident of the same type nearby and recent, or open a new one. Answer before the agent's closing line, so the agent can say "already reported".
-- Combine facts across callers: caller count, people trapped, severity. Unknowns stay unknown.
-- Produce a Thai briefing per incident for the call to the firefighter.
-- Expose the incidents as JSON for the dashboard.
+- Extract facts from each call report: hazard (flood, fire, hazard, other), people trapped or injured, vulnerable people, road access, water level, and immediate danger. Each fact keeps the caller's own words as evidence. Unknown stays unknown.
+- Resolve the spoken location from a curated gazetteer of verified landmarks and labelled demo buildings. There is no public geocoder.
+- Link a report to an incident only on strong evidence (same building, same hazard, within 60 min). A nearby report with only a landmark becomes a possible duplicate for the operator to merge.
+- Combine facts without summing counts, and show conflicts.
+- Flag urgent review from the first report.
+- Produce a versioned English briefing for the operator call.
 
-Demo: three calls become two pins (red ×2 at Khlong Toei, yellow at Chatuchak), then one briefing call (`docs/demo-script.md`).
+Demo (stages 1–3): callers A and B become one incident (three trapped, an elderly person, a blocked road) and one briefing.
 
-**Out of scope:** Twilio calls and speech, placing the outbound call, reading the firefighter's reply, the dashboard UI, the HTTP server, SMS, persistence, closing incidents.
+**Out of scope:** voice calls, operator approval and its state machine, responder calls, the dashboard, the HTTP server, persistence, and Thai-language voice (FloodLink's demo is English).
 
 ## Capabilities
 
 ### New Capabilities
-- `incident-grouping`: classifies and locates each call report, and attaches it to a new or existing incident.
-- `incident-briefing`: condenses an incident into a spoken Thai briefing for fire and rescue crews.
+- `incident-linking`: extracts, locates and links call reports into incidents, and combines their facts with provenance.
+- `operator-briefing`: turns an incident into a short, versioned spoken briefing for the command operator.
 
 ### Modified Capabilities
 None.
 
 ## Impact
 
-New package `src/codex_hack/incidents/`, new fixtures in `fixtures/`, the `openai` dependency, `pytest` for development, and `OPENAI_MODEL` in `.env.example`. Defines the report input for the Twilio work and the incident JSON for the dashboard.
+- `src/codex_hack/incidents/`, `fixtures/`, `scripts/replay_demo.py`, `tests/incidents/`.
+- Defines the report input for the voice side and the incident JSON for the dashboard.
