@@ -30,11 +30,33 @@ How we used Codex during the build: [docs/codex-usage.md](docs/codex-usage.md).
 
 ## Quick start
 
+Needs Python 3.12 and [uv](https://docs.astral.sh/uv/) (`brew install uv` on a Mac), and an OpenAI API key with Realtime access in `.env`. Never commit `.env`.
+
 ```bash
 uv sync
 cp .env.example .env   # add your keys
 uv run python -m codex_hack
 ```
+
+Then open http://localhost:8000 and press **Call** to talk to the emergency line agent. Browsers only allow the microphone on `localhost` or HTTPS. `GET /health` shows which models are in use.
+
+The command dashboard is at http://localhost:8000/dashboard. It shows every incident, each agency's status and the conversations live. Reloading it at any point shows the current state.
+
+## Responders' phones
+
+Police and fire answer on their own phones, in the browser. Phones need HTTPS for the microphone, so expose the laptop with a Cloudflare quick tunnel (no account needed):
+
+```bash
+brew install cloudflared
+```
+
+```bash
+cloudflared tunnel --url http://localhost:8000
+```
+
+It prints an address like `https://<random-words>.trycloudflare.com`. On each responder's phone, open that address followed by `/officer`, enter a name, pick the agency (Police 191, Ambulance 1669, Fire and rescue 199) and tap **Go on duty**. Keep the page open and the screen on. A ring only reaches agencies with someone on duty. Use earphones on the phones so the agent does not hear itself.
+
+A ring stops after 90 seconds if nobody answers. For the demo, where police waits for the second caller before answering, add `RING_TIMEOUT_S=180` to `.env`. The address changes every time the tunnel starts. The demo is a simulation: no real phone number or emergency service is ever called.
 
 ## How we build (spec-driven)
 

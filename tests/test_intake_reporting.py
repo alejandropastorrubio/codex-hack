@@ -1,0 +1,99 @@
+import asyncio
+
+from tests.fakes import ev, settle
+from tests.flow import FLOOD, TRAPPED, Flow
+
+
+def run(scenario):
+    async def wrapper():
+        flow = Flow()
+        try:
+            return await scenario(flow)
+        finally:
+            await flow.close()
+
+    return asyncio.run(wrapper())
+
+
+def test_new_incident_dispatches_first_agency():
+    async def scenario(flow):
+        flow.on_duty("police", "Somchai")
+        call = await flow.caller()
+        flow.connector.conns[call].push(
+            ev("input_audio_buffer.committed", item_id="c1"),
+            ev("conversation.item.input_audio_transcription.completed", item_id="c1", transcript="Asok is flooded."),
+        )
+        await settle()
+        output = await flow.tool(call, "report_incident", FLOOD)
+        return flow.store.get("INC-1"), output
+
+    incident, output = run(scenario)
+    assert output["status"] == "dispatched" and output["incident_id"] == "INC-1"
+    assert "Police" in output["instruction"]
+    assert [(a.agency, a.status) for a in incident.assignments] == [("police", "ringing")]
+    assert incident.reports[0].transcript[0].text == "Asok is flooded."
+
+
+def test_no_unit_when_nobody_is_on_duty():
+    async def scenario(flow):
+        call = await flow.caller()
+        return await flow.tool(call, "report_incident", FLOOD), flow.store.get("INC-1")
+
+    output, incident = run(scenario)
+    assert output["status"] == "no_unit"
+    assert "dispatcher will follow up" in output["instruction"]
+    assert incident.assignments[0].status == "no_unit"
+
+
+def test_second_caller_sees_open_incidents_and_links():
+    async def scenario(flow):
+        flow.on_duty("police", "Somchai")
+        first = await flow.caller()
+        await flow.tool(first, "report_incident", FLOOD)
+        await flow.answer("INC-1", "police", "Somchai")
+        briefing = flow.last_call_id()
+        second = await flow.caller()
+        instructions = flow.fake.realtime.calls.requests[-1]["session"]["instructions"]
+        output = await flow.tool(second, "report_incident", TRAPPED)
+        return flow, instructions, output, briefing
+
+    flow, instructions, output, briefing = run(scenario)
+    incident = flow.store.get("INC-1")
+    assert "INC-1: flood at Asok junction, Sukhumvit" in instructions
+    assert "Are you calling about" in instructions
+    assert output["status"] == "linked"
+    assert len(incident.reports) == 2
+    assert [a.agency for a in incident.assignments] == ["police"]  # not dispatched again
+    assert "elderly woman" in incident.summary
+    assert any(m.startswith("New report") and "elderly woman" in m for m in flow.system_messages(briefing))
+
+
+def test_first_caller_has_no_open_incident_list():
+    async def scenario(flow):
+        await flow.caller()
+        return flow.fake.realtime.calls.requests[-1]["session"]
+
+    session = run(scenario)
+    assert "Open incidents" not in session["instructions"]
+    assert session["tools"][0]["name"] == "report_incident"
+
+
+def test_repeated_report_on_the_same_call_updates():
+    async def scenario(flow):
+        call = await flow.caller()
+        await flow.tool(call, "report_incident", {**FLOOD, "callback_number": None})
+        output = await flow.tool(call, "report_incident", {**FLOOD, "callback_number": "0811111111"})
+        return output, flow.store
+
+    output, store = run(scenario)
+    assert output["status"] == "updated"
+    assert len(store.incidents) == 1
+    assert store.get("INC-1").callback_numbers == ["0811111111"]
+
+
+def test_invalid_arguments_are_returned_to_the_agent():
+    async def scenario(flow):
+        call = await flow.caller()
+        return await flow.tool(call, "report_incident", {**FLOOD, "agency": "navy"})
+
+    assert "error" in run(scenario)

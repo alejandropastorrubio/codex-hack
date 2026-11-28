@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1014">
+<title>Responder · Bangkok dispatch</title>
+<style>
+  :root {
+    --bg: #f3f4f6; --panel: #ffffff; --panel-2: #eef0f3; --text: #111418; --muted: #5b6470; --line: #dde1e7;
+    --go: #168a4a; --go-press: #116e3b; --hang: #c8321f; --hang-press: #a72816;
+    --ring: #b45309; --ring-bg: #fff4e0; --ok: #168a4a; --warn: #a3261a; --warn-bg: #fff0ed;
+    --caller: #0b63ce; --agent: #6d35c9;
+    --police: #2f6fe4; --ambulance: #0e8f8a; --fire: #e2531d;
+    --agency: var(--muted);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1014; --panel: #161a20; --panel-2: #1d222a; --text: #eef1f5; --muted: #98a2b0; --line: #2a3039;
+      --go: #1fa65a; --go-press: #188a4a; --hang: #e0422e; --hang-press: #bf3322;
+      --ring: #fbbf24; --ring-bg: #2c2410; --ok: #3ccf7e; --warn: #ffb4aa; --warn-bg: #3a1a17;
+      --caller: #6aa9ff; --agent: #b996ff;
+      --police: #5b8cff; --ambulance: #2cc4bc; --fire: #ff7a45;
+    }
+  }
+  body[data-agency="police"] { --agency: var(--police); }
+  body[data-agency="ambulance"] { --agency: var(--ambulance); }
+  body[data-agency="fire"] { --agency: var(--fire); }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 14px; cursor: pointer; color: #fff; -webkit-tap-highlight-color: transparent; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Go on duty */
+  .brand h1 { font-size: 1.45rem; margin: 8px 0 0; }
+  .brand p { margin: 2px 0 20px; color: var(--muted); }
+  label.field { display: block; font-weight: 700; margin-bottom: 6px; }
+  input[type="text"] { width: 100%; font: inherit; font-size: 1.2rem; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  input[type="text"]:focus { outline: 3px solid color-mix(in srgb, var(--caller) 40%, transparent); border-color: var(--caller); }
+  fieldset { border: 0; padding: 0; margin: 22px 0; }
+  legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+  .agencies { display: grid; gap: 10px; }
+  .agency-opt { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); cursor: pointer; }
+  .agency-opt input { position: absolute; opacity: 0; pointer-events: none; }
+  .agency-opt .swatch { width: 14px; height: 40px; border-radius: 4px; background: var(--c); flex: none; }
+  .agency-opt .name { font-size: 1.2rem; font-weight: 700; flex: 1; }
+  .agency-opt .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); font-size: 1.1rem; }
+  .agency-opt:has(input:checked) { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--panel)); }
+  .agency-opt:has(input:focus-visible) { outline: 3px solid var(--c); outline-offset: 2px; }
+  .agency-opt.police { --c: var(--police); } .agency-opt.ambulance { --c: var(--ambulance); } .agency-opt.fire { --c: var(--fire); }
+  .primary { width: 100%; padding: 18px; font-size: 1.3rem; background: var(--go); }
+  .primary:active { background: var(--go-press); }
+  .hint { color: var(--muted); font-size: .95rem; margin: 14px 0 0; }
+
+  /* On duty */
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 8px solid var(--agency); }
+  .duty-title { font-weight: 800; font-size: 1.1rem; }
+  .conn { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .95rem; margin-top: 2px; }
+  .conn .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .conn[data-state="live"] .dot { background: var(--ok); }
+  .conn[data-state="reconnecting"] { color: var(--ring); } .conn[data-state="reconnecting"] .dot { background: var(--ring); animation: blink 1s infinite; }
+  .ghost { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 10px 14px; font-size: .95rem; flex: none; }
+  .notice { display: none; border-radius: 12px; padding: 12px 16px; margin: 14px 0 0; background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+  .notice.show { display: block; }
+  .notice.info { background: var(--panel-2); color: var(--text); }
+  .idle { text-align: center; color: var(--muted); padding: 56px 12px; margin: 0; }
+  .idle strong { display: block; color: var(--text); font-size: 1.2rem; margin-bottom: 6px; }
+
+  .card { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .card.ringing { border: 3px solid var(--ring); background: var(--ring-bg); animation: ringpulse 1.3s ease-in-out infinite; }
+  .card.stopped { opacity: .75; }
+  .card-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .9rem; }
+  .incoming { color: var(--ring); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+  .badge { font-weight: 800; text-transform: uppercase; letter-spacing: .05em; font-size: .8rem; padding: 3px 9px; border-radius: 6px; background: var(--text); color: var(--bg); }
+  .inc-id { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
+  .reports { margin-left: auto; font-weight: 700; }
+  .loc { font-size: 1.9rem; line-height: 1.15; margin: 10px 0 6px; overflow-wrap: anywhere; }
+  .summary { font-size: 1.15rem; margin: 0 0 8px; }
+  .meta { margin: 4px 0; }
+  .k { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 6px; }
+  .req { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); font-weight: 600; }
+  .answer { width: 100%; margin-top: 16px; padding: 20px; font-size: 1.5rem; background: var(--go); }
+  .answer:active { background: var(--go-press); }
+  .stopped-text { margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--panel-2); font-weight: 700; text-align: center; font-size: 1.1rem; }
+
+  /* Call */
+  .call-incident { background: var(--panel); border: 1px solid var(--line); border-left: 8px solid var(--agency); border-radius: 16px; padding: 14px 16px; }
+  .call-incident .loc { font-size: 1.5rem; margin: 6px 0 4px; }
+  .call-incident .summary { font-size: 1rem; margin: 0; }
+  .call-bar { display: flex; align-items: center; gap: 12px; margin: 14px 0 10px; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: .9rem; background: var(--panel); }
+  .pill[data-state="in-call"] { color: var(--ok); border-color: var(--ok); }
+  #call-timer { font-variant-numeric: tabular-nums; color: var(--muted); }
+  #transcript { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; min-height: 180px; max-height: 46vh; overflow-y: auto; }
+  #transcript:empty::before { content: "The briefing will appear here."; display: block; color: var(--muted); padding: 14px 0; }
+  .row { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 1.15rem; }
+  .row:last-child { border-bottom: 0; }
+  .who { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+  .row.caller .who { color: var(--agency); } .row.agent .who { color: var(--agent); }
+  .text.pending { color: var(--muted); }
+  .hang { width: 100%; margin-top: 14px; padding: 18px; font-size: 1.3rem; background: var(--hang); }
+  .hang:active { background: var(--hang-press); }
+
+  @keyframes ringpulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring) 55%, transparent); } 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--ring) 0%, transparent); } }
+  @keyframes blink { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .card.ringing, .conn .dot { animation: none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <section id="screen-form">
+    <header class="brand">
+      <h1>Bangkok emergency dispatch</h1>
+      <p>Responder phone</p>
+    </header>
+    <form id="duty-form" novalidate>
+      <label class="field" for="name">Your name</label>
+      <input type="text" id="name" autocomplete="name" maxlength="40" placeholder="e.g. Somchai" required>
+      <fieldset>
+        <legend>Agency</legend>
+        <div class="agencies">
+          <label class="agency-opt police"><input type="radio" name="agency" value="police"><span class="swatch"></span><span class="name">Police</span><span class="num">191</span></label>
+          <label class="agency-opt ambulance"><input type="radio" name="agency" value="ambulance"><span class="swatch"></span><span class="name">Ambulance</span><span class="num">1669</span></label>
+          <label class="agency-opt fire"><input type="radio" name="agency" value="fire"><span class="swatch"></span><span class="name">Fire &amp; rescue</span><span class="num">199</span></label>
+        </div>
+      </fieldset>
+      <button type="submit" class="primary" id="go">Go on duty</button>
+      <p class="hint">Keep this page open with the screen on. Use earphones for briefings.</p>
+      <div id="form-notice" class="notice" role="alert"></div>
+    </form>
+  </section>
+
+  <section id="screen-duty" hidden>
+    <header class="bar">
+      <div>
+        <div class="duty-title" id="duty-title">On duty</div>
+        <div class="conn" id="conn" data-state="connecting"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
+      </div>
+      <button class="ghost" id="off">Go off duty</button>
+    </header>
+    <div id="banner" class="notice" role="alert"></div>
+    <div id="cards" aria-live="assertive"></div>
+    <p id="idle" class="idle"><strong>Waiting for incidents</strong>Your phone rings here when your agency is dispatched.</p>
+  </section>
+
+  <section id="screen-call" hidden>
+    <div id="call-incident" class="call-incident"></div>
+    <div class="call-bar"><span class="pill" id="call-state" data-state="connecting">Connecting…</span><span id="call-timer"></span></div>
+    <section id="transcript" aria-live="polite"></section>
+    <button class="hang" id="hangup">Hang up</button>
+  </section>
+  <audio id="remote-audio" autoplay playsinline></audio>
+</main>
+
+<script type="module">
+// ---- Pure helpers (no DOM), kept separate so they can be checked in node ----
+const AGENCIES = {
+  police: { label: "Police", number: "191" },
+  ambulance: { label: "Ambulance", number: "1669" },
+  fire: { label: "Fire & rescue", number: "199" },
+};
+const TYPES = { flood: "Flood", fire: "Fire", medical: "Medical", crime: "Crime", traffic: "Traffic", other: "Other" };
+const RING_CYCLE_MS = 2600;
+const STOPPED_LINGER_MS = 6000;
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function agencyLabel(agency) { return (AGENCIES[agency] || { label: agency || "Unknown" }).label; }
+function typeLabel(type) { return TYPES[type] || (type ? String(type).charAt(0).toUpperCase() + String(type).slice(1) : "Incident"); }
+function assignmentFor(incident, agency) { return ((incident && incident.assignments) || []).find((a) => a.agency === agency) || null; }
+function reportCount(incident) { const n = ((incident && incident.reports) || []).length; return `${n} ${n === 1 ? "report" : "reports"}`; }
+function hasText(value) { return value != null && String(value).trim() !== ""; }
+
+function incidentBody(incident, agency) {
+  const a = assignmentFor(incident, agency);
+  const req = a && a.requested_by;
+  return `
+    <h2 class="loc">${esc(incident.location || "Location unknown")}</h2>
+    ${hasText(incident.summary) ? `<p class="summary">${esc(incident.summary)}</p>` : ""}
+    ${hasText(incident.injuries) ? `<p class="meta"><span class="k">Injuries</span>${esc(incident.injuries)}</p>` : ""}
+    ${req ? `<p class="req">Requested by ${esc(req.name)} (${esc(agencyLabel(req.agency))})${hasText(req.reason) ? `: ${esc(req.reason)}` : ""}</p>` : ""}`;
+}
+
+function cardHtml(card, agency) {
+  const inc = card.incident;
+  const ringing = card.status === "ringing";
+  return `<article class="card ${ringing ? "ringing" : card.status}" data-id="${esc(inc.id)}">
+    <div class="card-top">
+      ${ringing ? `<span class="incoming">Incoming</span>` : ""}
+      <span class="badge">${esc(typeLabel(inc.type))}</span>
+      <span class="inc-id">${esc(inc.id)}</span>
+      <span class="reports">${esc(reportCount(inc))}</span>
+    </div>
+    ${incidentBody(inc, agency)}
+    ${ringing ? `<button class="answer" data-answer="${esc(inc.id)}">Answer</button>` : ""}
+    ${card.status === "stopped" ? `<div class="stopped-text">${esc(card.note)}</div>` : ""}
+    ${card.status === "answering" ? `<div class="stopped-text">Connecting…</div>` : ""}
+  </article>`;
+}
+
+function callHeaderHtml(incident, agency) {
+  return `<div class="card-top">
+      <span class="badge">${esc(typeLabel(incident.type))}</span>
+      <span class="inc-id">${esc(incident.id)}</span>
+      <span class="reports">${esc(reportCount(incident))}</span>
+    </div>${incidentBody(incident, agency)}`;
+}
+
+function stopText(reason, takenBy) {
+  if (reason === "unanswered") return "Not answered";
+  return `Taken by ${takenBy || "another responder"}`;
+}
+
+// ---- Browser wiring ----
+if (typeof document !== "undefined") boot();
+
+async function boot() {
+  const { startCall, createTranscript } = await import("/web/voice.js");
+  const STORE_KEY = "bkk-dispatch-responder";
+  const $ = (id) => document.getElementById(id);
+  const ui = {
+    screens: { form: $("screen-form"), duty: $("screen-duty"), call: $("screen-call") },
+    form: $("duty-form"), name: $("name"), formNotice: $("form-notice"),
+    dutyTitle: $("duty-title"), conn: $("conn"), connText: $("conn-text"), off: $("off"),
+    banner: $("banner"), cards: $("cards"), idle: $("idle"),
+    callIncident: $("call-incident"), callState: $("call-state"), callTimer: $("call-timer"),
+    transcript: $("transcript"), hangup: $("hangup"), audio: $("remote-audio"),
+  };
+  const transcript = createTranscript(ui.transcript, { caller: "You", agent: "Dispatch AI" });
+
+  let me = null;             // { name, agency } while on duty
+  let source = null;         // EventSource
+  let retryTimer = null;
+  let wakeLock = null;
+  let audioCtx = null;
+  let ringMaster = null;     // gain node for the current ring loop
+  let ringTimer = null;
+  let bannerTimer = null;
+  let callTimerId = null;
+  let activeCall = null;     // { id, incident, handle, connected }
+  const cards = new Map();   // incident id -> { incident, status: ringing|answering|stopped, note, stopInfo, reRung, removeTimer }
+  const baseTitle = document.title;
+  let lastCardsHtml = "";
+
+  // Saved name and agency
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    if (saved && saved.name) ui.name.value = saved.name;
+    if (saved && AGENCIES[saved.agency]) ui.form.querySelector(`input[value="${saved.agency}"]`).checked = true;
+  } catch {}
+
+  function show(screen) {
+    for (const [key, el] of Object.entries(ui.screens)) el.hidden = key !== screen;
+    window.scrollTo(0, 0);
+  }
+
+  function notice(el, text, kind = "warn", ms = 0) {
+    el.textContent = text || "";
+    el.classList.toggle("show", Boolean(text));
+    el.classList.toggle("info", kind === "info");
+    if (el === ui.banner) {
+      clearTimeout(bannerTimer);
+      if (text && ms) bannerTimer = setTimeout(() => notice(ui.banner, ""), ms);
+    }
+  }
+
+  // ---- Audio: ring tone ----
+  function ensureAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      // A silent blip inside the gesture fully unlocks audio on iOS.
+      const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      g.gain.value = 0; osc.connect(g).connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.05);
+    } catch (err) { console.warn("audio", err); }
+  }
+
+  function tone(freq, start, dur) {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.9, start + 0.02);
+    gain.gain.setValueAtTime(0.9, start + dur - 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(gain).connect(ringMaster);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+  }
+
+  function ringCycle() {
+    if (audioCtx && ringMaster) {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const t = audioCtx.currentTime + 0.05;
+      [960, 770, 960, 770].forEach((f, i) => tone(f, t + i * 0.38, 0.34));
+    }
+    try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch {}
+  }
+
+  function updateRinging() {
+    const ringingCards = [...cards.values()].filter((c) => c.status === "ringing");
+    const shouldRing = Boolean(me) && !activeCall && ringingCards.length > 0;
+    if (shouldRing && !ringTimer) {
+      if (audioCtx) { ringMaster = audioCtx.createGain(); ringMaster.gain.value = 0.8; ringMaster.connect(audioCtx.destination); }
+      ringCycle();
+      ringTimer = setInterval(ringCycle, RING_CYCLE_MS);
+    } else if (!shouldRing && ringTimer) {
+      clearInterval(ringTimer); ringTimer = null;
+      if (ringMaster) { try { ringMaster.disconnect(); } catch {} ringMaster = null; }
+      try { navigator.vibrate && navigator.vibrate(0); } catch {}
+    }
+    const first = ringingCards[0];
+    document.title = shouldRing && first ? `Incoming: ${typeLabel(first.incident.type)} · ${first.incident.location || ""}` : baseTitle;
+  }
+
+  // ---- Wake lock ----
+  async function requestWakeLock() {
+    try {
+      if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } catch (err) { console.warn("wake lock", err); }
+  }
+  function releaseWakeLock() { try { wakeLock && wakeLock.release(); } catch {} wakeLock = null; }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && me && !wakeLock) requestWakeLock();
+  });
+
+  // ---- Event stream ----
+  function setConn(state) {
+    ui.conn.dataset.state = state;
+    ui.connText.textContent = { live: "Connected", reconnecting: "Reconnecting…", connecting: "Connecting…" }[state] || state;
+  }
+
+  function openStream() {
+    closeStream();
+    if (!me) return;
+    const url = `/api/events?role=officer&agency=${encodeURIComponent(me.agency)}&name=${encodeURIComponent(me.name)}`;
+    const es = new EventSource(url);
+    source = es;
+    setConn("connecting");
+    es.onopen = () => { if (es === source) setConn("live"); };
+    es.onerror = () => {
+      if (es !== source) return;
+      setConn("reconnecting");
+      if (es.readyState === EventSource.CLOSED) { clearTimeout(retryTimer); retryTimer = setTimeout(openStream, 3000); }
+    };
+    es.onmessage = (message) => {
+      if (es !== source) return;
+      let event;
+      try { event = JSON.parse(message.data); } catch { return; }
+      handleStreamEvent(event);
+    };
+  }
+
+  function closeStream() {
+    clearTimeout(retryTimer); retryTimer = null;
+    if (source) { source.close(); source = null; }
+  }
+
+  function handleStreamEvent(event) {
+    switch (event.type) {
+      case "hello":
+        setConn("live");
+        // The server resends a ring for every assignment still ringing, so drop ringing cards we may hold from before a reconnect.
+        for (const [id, card] of cards) if (card.status === "ringing") cards.delete(id);
+        render();
+        break;
+      case "ring":
+        onRing(event.incident);
+        break;
+      case "ring_stop":
+        onRingStop(event.incident_id, event.reason, event.taken_by);
+        break;
+    }
+  }
+
+  function onRing(incident) {
+    if (!incident || !incident.id) return;
+    const a = assignmentFor(incident, me.agency);
+    let card = cards.get(incident.id);
+    if (a && a.status && a.status !== "ringing") {
+      // Defensive: the assignment moved on without a ring_stop reaching us.
+      if (card && card.status === "ringing") stopCard(card, stopText(a.status === "unanswered" ? "unanswered" : "taken", a.responder));
+      return;
+    }
+    if (!card) {
+      card = { incident, status: "ringing", note: "", stopInfo: null, reRung: false, removeTimer: null };
+      cards.set(incident.id, card);
+    } else {
+      card.incident = incident;
+      if (card.status === "answering") { card.reRung = true; card.stopInfo = null; }
+      else if (card.status === "stopped") { clearTimeout(card.removeTimer); card.status = "ringing"; }
+    }
+    if (activeCall && activeCall.id === incident.id) activeCall.incident = incident;
+    render();
+  }
+
+  function onRingStop(id, reason, takenBy) {
+    const card = cards.get(id);
+    if (!card) return;
+    if (card.status === "answering") { card.stopInfo = { reason, takenBy }; card.reRung = false; return; }
+    if (card.status === "ringing") stopCard(card, stopText(reason, takenBy));
+  }
+
+  function stopCard(card, note) {
+    card.status = "stopped";
+    card.note = note;
+    clearTimeout(card.removeTimer);
+    const id = card.incident.id;
+    card.removeTimer = setTimeout(() => { if (cards.get(id) === card && card.status === "stopped") { cards.delete(id); render(); } }, STOPPED_LINGER_MS);
+    render();
+  }
+
+  function render() {
+    const list = [...cards.values()].sort((a, b) => String(b.incident.created_at || "").localeCompare(String(a.incident.created_at || "")));
+    const html = list.map((c) => cardHtml(c, me ? me.agency : null)).join("");
+    if (html !== lastCardsHtml) { ui.cards.innerHTML = html; lastCardsHtml = html; }
+    ui.idle.hidden = list.length > 0;
+    updateRinging();
+  }
+
+  // ---- Duty ----
+  ui.form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const name = ui.name.value.trim();
+    const checked = ui.form.querySelector('input[name="agency"]:checked');
+    if (!name) { notice(ui.formNotice, "Enter your name."); ui.name.focus(); return; }
+    if (!checked) { notice(ui.formNotice, "Choose your agency."); return; }
+    notice(ui.formNotice, "");
+    me = { name, agency: checked.value };
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(me)); } catch {}
+
+    // All of this runs inside the tap, which browsers require for audio, mic and wake lock.
+    ensureAudio();
+    requestWakeLock();
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then((stream) => stream.getTracks().forEach((track) => track.stop()))
+        .catch((err) => { console.warn("microphone", err); notice(ui.banner, "Microphone is blocked. You will still be rung, but allow the microphone to talk in briefings."); });
+    } else {
+      notice(ui.banner, "No microphone access on this connection. Open the page over HTTPS (the tunnel link) to take briefings.");
+    }
+
+    document.body.dataset.agency = me.agency;
+    ui.dutyTitle.textContent = `On duty · ${agencyLabel(me.agency)} · ${me.name}`;
+    lastCardsHtml = "";
+    render();
+    show("duty");
+    openStream();
+  });
+
+  ui.off.addEventListener("click", () => {
+    if (activeCall && activeCall.handle) activeCall.handle.hangup();
+    closeStream();
+    for (const card of cards.values()) clearTimeout(card.removeTimer);
+    cards.clear();
+    me = null;
+    render();
+    releaseWakeLock();
+    notice(ui.banner, "");
+    delete document.body.dataset.agency;
+    show("form");
+  });
+
+  // ---- Answer and briefing call ----
+  ui.cards.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-answer]");
+    if (button) answer(button.dataset.answer);
+  });
+
+  function setCallState(state) {
+    ui.callState.dataset.state = state;
+    ui.callState.textContent = { connecting: "Connecting…", "in-call": "In briefing" }[state] || state;
+    clearInterval(callTimerId);
+    ui.callTimer.textContent = "";
+    if (state === "in-call") {
+      const start = Date.now();
+      const tick = () => { const s = Math.floor((Date.now() - start) / 1000); ui.callTimer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+      tick(); callTimerId = setInterval(tick, 1000);
+    }
+  }
+
+  function answer(id) {
+    const card = cards.get(id);
+    if (!card || card.status !== "ringing" || activeCall || !me) return;
+    ensureAudio();
+    card.status = "answering"; card.stopInfo = null; card.reRung = false;
+    const call = { id, incident: card.incident, handle: null, connected: false };
+    activeCall = call;
+    render(); // stops the ring
+    notice(ui.banner, "");
+    ui.callIncident.innerHTML = callHeaderHtml(card.incident, me.agency);
+    transcript.clear();
+    setCallState("connecting");
+    show("call");
+    const endpoint = `/api/officer/call?incident=${encodeURIComponent(id)}&agency=${encodeURIComponent(me.agency)}&name=${encodeURIComponent(me.name)}`;
+    call.handle = startCall({
+      endpoint,
+      audioEl: ui.audio,
+      onEvent: transcript.handleEvent,
+      onState: (state, info) => onCallState(call, state, info || {}),
+    });
+  }
+
+  function onCallState(call, state, info) {
+    if (activeCall !== call) return;
+    const card = cards.get(call.id);
+    if (state === "connecting") { setCallState("connecting"); return; }
+    if (state === "in-call") {
+      call.connected = true;
+      if (card) { clearTimeout(card.removeTimer); cards.delete(call.id); }
+      setCallState("in-call");
+      return;
+    }
+
+    // Final states: back to the on-duty view. The event stream stayed open throughout.
+    activeCall = null;
+    clearInterval(callTimerId);
+    if (state === "ended" && call.connected) {
+      notice(ui.banner, `Briefing for ${call.id} ended.`, "info", 5000);
+    } else if (state === "error" && info.status === 409) {
+      if (card) stopCard(card, "Already taken by another responder");
+      notice(ui.banner, "Already taken by another responder", "warn", 6000);
+    } else if (state === "error" && info.status === 404) {
+      if (card) stopCard(card, "This incident is no longer open");
+      notice(ui.banner, "This incident is no longer open.", "warn", 6000);
+    } else {
+      // mic-denied, a failed connection, or hung up before connecting.
+      const text = state === "mic-denied"
+        ? "The microphone is needed to take the briefing. Allow microphone access, then press Answer again."
+        : state === "ended" ? "" : "The briefing could not connect. Answer again if it is still ringing.";
+      if (card) {
+        const stop = card.stopInfo;
+        const takenByMe = stop && stop.reason === "taken" && me && stop.takenBy === me.name;
+        if (card.reRung) card.status = "ringing";                       // the server rang again after a failed claim
+        else if (stop && !takenByMe) stopCard(card, stopText(stop.reason, stop.takenBy));
+        else if (!stop && (state === "mic-denied" || (state === "error" && !info.status))) card.status = "ringing"; // claim likely not made; a stale card heals with a 409
+        else { clearTimeout(card.removeTimer); cards.delete(call.id); } // a new ring recreates it
+      }
+      if (text) notice(ui.banner, text, "warn", 8000);
+    }
+    lastCardsHtml = "";
+    render();
+    show(me ? "duty" : "form");
+  }
+
+  ui.hangup.addEventListener("click", () => { if (activeCall && activeCall.handle) activeCall.handle.hangup(); });
+}
+</script>
+</body>
+</html>
