@@ -1,0 +1,81 @@
+{
+ "voice": "en-GB-RyanNeural",
+ "rate": "+12%",
+ "segments": [
+  {
+   "id": "s1",
+   "text": "Two months ago, floods hit seven hundred thousand people in Bangkok. Calls to the one-six-six-nine emergency line more than doubled.",
+   "caption": "Two months ago, floods hit 700,000 people in Bangkok. Calls to the 1669 emergency line more than doubled."
+  },
+  {
+   "id": "s2",
+   "text": "But twenty people call about the same street, each with half the story. And the detail that matters, someone is trapped, gets lost.",
+   "caption": "But twenty people call about the same street, each with half the story. And the detail that matters, someone is trapped, gets lost."
+  },
+  {
+   "id": "s3",
+   "text": "Nahga answers every call, links them into one incident, and briefs police and rescue by voice. People make every decision.",
+   "caption": "naga answers every call, links them into one incident, and briefs police and rescue by voice. People make every decision."
+  },
+  {
+   "id": "s4",
+   "text": "Here's Nahga, in a live simulation.",
+   "caption": "Here's naga, in a live simulation."
+  },
+  {
+   "id": "s5",
+   "text": "A call comes in from Asok junction.",
+   "caption": "A call comes in from Asok junction."
+  },
+  {
+   "id": "s6",
+   "text": "The agent asks where, and if anyone's hurt, opens one incident, and rings the on-duty officer with a spoken briefing.",
+   "caption": "The agent asks where, and if anyone's hurt, opens one incident, and rings the on-duty officer with a spoken briefing."
+  },
+  {
+   "id": "s7",
+   "text": "The officer asks for a boat. Nahga logs who asked, and why, and alerts the rescue centre.",
+   "caption": "The officer asks for a boat. naga logs who asked, and why, and alerts the rescue center."
+  },
+  {
+   "id": "s8",
+   "text": "Rescue accepts: five minutes. That's their estimate; Nahga never makes one up.",
+   "caption": "Rescue accepts: five minutes. That's their estimate; naga never makes one up."
+  },
+  {
+   "id": "s9",
+   "text": "Then, a second caller.",
+   "caption": "Then, a second caller."
+  },
+  {
+   "id": "s10",
+   "text": "Same junction, so Nahga adds it to the same incident, tells the caller help is about five minutes away, and doesn't ring police twice.",
+   "caption": "Same junction, so naga adds it to the same incident, tells the caller help is about five minutes away, and doesn't ring police twice."
+  },
+  {
+   "id": "s11",
+   "text": "Each incident boils down to a few facts: who's in danger, the water, and every step of the response.",
+   "caption": "Each incident boils down to a few facts: who's in danger, the water, and every step of the response."
+  },
+  {
+   "id": "s12",
+   "text": "Public warnings go out only when an officer approves them.",
+   "caption": "Public warnings go out only when an officer approves them."
+  },
+  {
+   "id": "s13",
+   "text": "Across the city, each new emergency lands on the map as its own incident.",
+   "caption": "Across the city, each new emergency lands on the map as its own incident."
+  },
+  {
+   "id": "s14",
+   "text": "Codex helped us build and test it in a day: OpenAI Realtime voice in the browser, and a FastAPI server where plain code, not the model, makes every dispatch decision.",
+   "caption": "Codex helped us build and test it in a day: OpenAI Realtime voice in the browser, and a FastAPI server where plain code, not the model, makes every dispatch decision."
+  },
+  {
+   "id": "s15",
+   "text": "Nahga. Every call, one incident, the right responder.",
+   "caption": "naga. Every call, one incident, the right responder."
+  }
+ ]
+}
