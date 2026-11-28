@@ -1003,6 +1003,7 @@ function addLayers() {
   map.addSource("zones", {type: "geojson", data: zonesGeoJSON()});
   map.addSource("counts", {type: "geojson", data: countsGeoJSON()});
   const firstSymbol = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
+  if (typeof satFlood !== "undefined") satFlood.add(); // real satellite flood extent (flood.js), under everything below
   // City view: squares shaded by calls, faint grid, the desk's square outlined in blue. Street view: grid and shading fade out.
   map.addLayer({id: "grid-fill", type: "fill", source: "grid", paint: {
     "fill-color": primary,

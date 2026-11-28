@@ -9,6 +9,7 @@
 - [x] 1.5 Redesign: full-screen map with floating panels, light theme (night toggle), desk calls classified live, situation panel distilled from the calls, compact city strip. Replay the two demo calls (inside the house, on the street). Check at 1440 × 900 and 390 wide.
 - [x] 1.6 Polish pass with three agents: replay follows the team's Asok demo script (police + rescue center), classify tested on every script line (`node scripts/test_classify.mjs`), live mode tested against `scripts/fake_floodlink_events.py`, Apple-style system type and calmer map, every control tested at 1280, 1366, 1440, 1920 and 390 wide.
 - [x] 1.7 Live by default: the page connects to `/api/events` and plays no simulated call; "Demo replay" (`?mode=replay`) runs the simulation and "Go live" returns. Offline state retries every 4 s. `/command` on the server redirects to the page. Tested against the real server (empty snapshot), the fake event server and a static server.
+- [x] 1.8 Real satellite flood extent on the map (`flood.js`, `flood-extent.json`, rebuilt by `scripts/build_flood_extent.py`): EOS-RS Flood Proxy Map of Bangkok from Copernicus Sentinel-1 radar of 27 Sep 2026 (HDX `eos-rs-thailand-flood-bangkok-sep-2026`, CC BY 4.0), aggregated to 60 m. Drawn under the grid, calls and pins in both data modes and both themes, with a legend entry and a caption that names the source and date and says "past event, not live". A place without blue is "not detected", never "dry". Checked at 1440 × 900, city and street zoom.
 
 ## 2. Server hooks (after `add-officer-dispatch` is applied)
 
