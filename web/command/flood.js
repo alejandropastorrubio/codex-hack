@@ -12,18 +12,8 @@ const satFlood = (() => {
 
   fetch("flood-extent.json")
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`flood-extent.json ${r.status}`))))
-    .then((d) => { data = d; caption(); if (state.mapReady) add(); })
+    .then((d) => { data = d; if (state.mapReady) add(); })
     .catch((err) => console.warn("Satellite flood extent unavailable:", err.message));
-
-  function caption() {
-    const s = data.source;
-    const el = document.getElementById("flood-source");
-    if (!el) return;
-    // This caption is also the CC BY credit for the layer.
-    el.innerHTML = `Satellite flood extent · ${date(s.observed)} · past event, not live<br><a href="${s.url}" target="_blank" rel="noopener">EOS-RS, Copernicus Sentinel-1</a> · ${s.licence}`;
-    el.title = `${s.name}. ${s.caveat} ${s.licence}: ${s.credit}.`;
-    el.hidden = false;
-  }
 
   // Under the basemap's roads and labels, and under the grid, zones, call points and pins.
   function beforeId() {
@@ -34,7 +24,10 @@ const satFlood = (() => {
   function add() {
     if (!data || !map || map.getSource("flood-extent")) return;
     const light = state.theme === "light";
-    map.addSource("flood-extent", {type: "geojson", data});
+    // The CC BY credit sits in the map's attribution (the "i" button), not in a caption over the map.
+    const s = data.source;
+    map.addSource("flood-extent", {type: "geojson", data,
+      attribution: `Flood extent ${date(s.observed)}, past event, not live: <a href="${s.url}" target="_blank" rel="noopener">EOS-RS, Copernicus Sentinel-1</a> · ${s.licence}`});
     const before = beforeId();
     map.addLayer({id: "flood-extent", type: "fill", source: "flood-extent", filter: ["!", ["has", "footprint"]], paint: {
       "fill-color": light ? "#3f7fd0" : "#3d8fe0",
