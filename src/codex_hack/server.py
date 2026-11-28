@@ -322,10 +322,21 @@ def create_app(
     @app.post("/api/reset")
     async def reset() -> dict:
         # Restart the demo: the command dashboard's restart button clears every incident, call and ring.
+        # Calls still open are hung up first, so no agent carries the old run in its context: the next call
+        # starts with no open incidents and never hears "this was already reported".
+        open_calls = list(sessions)
+        for call_id in open_calls:
+            try:
+                await openai_client().realtime.calls.hangup(call_id)
+            except Exception:
+                logging.getLogger(__name__).warning("reset: could not hang up %s", call_id)
+        for task in list(tasks):
+            task.cancel()
+        sessions.clear()
         dispatcher.reset()
         store.reset()
         broadcaster.publish_reset()
-        return {"reset": True}
+        return {"reset": True, "hung_up": len(open_calls)}
 
     @app.get("/health")
     async def health() -> dict:

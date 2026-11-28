@@ -37,10 +37,25 @@ def test_reset_clears_incidents():
     store.create(call_id="call_1", type="flood", location="Asok junction", summary="Flooded.", injuries="none")
     assert store.incidents
     response = client.post("/api/reset")
-    assert response.status_code == 200 and response.json() == {"reset": True}
+    assert response.status_code == 200 and response.json() == {"reset": True, "hung_up": 0}
     assert not store.incidents
     incident = store.create(call_id="call_2", type="flood", location="Asok junction", summary="Flooded.", injuries="none")
     assert incident.id == "INC-1"
+
+
+def test_reset_hangs_up_open_calls_so_the_next_call_starts_fresh():
+    from codex_hack import agent
+
+    fake, client = make()
+    store, sessions = client.app.state.store, client.app.state.sessions
+    store.create(call_id="rtc_old", type="flood", location="Asok junction", summary="Flooded.", injuries="none")
+    sessions["rtc_old"] = object()  # a call still on the line when the presenter restarts
+    response = client.post("/api/reset")
+    assert response.json() == {"reset": True, "hung_up": 1}
+    assert fake.realtime.calls.hung_up == ["rtc_old"] and not sessions
+    client.post("/api/call", content=OFFER, headers=SDP)
+    # The next caller's agent gets no open incidents, so it never says the flood was already reported.
+    assert fake.realtime.calls.requests[-1]["session"]["instructions"] == agent.intake_instructions(None)
 
 
 def test_empty_offer_is_rejected():

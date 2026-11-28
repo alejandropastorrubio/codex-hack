@@ -10,6 +10,7 @@
 - [x] 1.6 Polish pass with three agents: replay follows the team's Asok demo script (police + rescue center), classify tested on every script line (`node scripts/test_classify.mjs`), live mode tested against `scripts/fake_floodlink_events.py`, Apple-style system type and calmer map, every control tested at 1280, 1366, 1440, 1920 and 390 wide.
 - [x] 1.7 Live by default: the page connects to `/api/events` and plays no simulated call; "Demo replay" (`?mode=replay`) runs the simulation and "Go live" returns. Offline state retries every 4 s. `/command` on the server redirects to the page. Tested against the real server (empty snapshot), the fake event server and a static server.
 - [x] 1.8 Restart in Live demo starts a new run: `POST /api/reset` clears incidents, calls and ring timers on the server (numbering restarts at INC-1), dashboards get an empty snapshot and ringing officer pages stop ("Cleared for a new run"). The button asks for confirmation. Covered by `tests/test_server.py::test_reset_clears_incidents`.
+- [x] 1.9 Reset also hangs up calls still open (OpenAI `realtime.calls.hangup`), so no agent keeps the old run in its context; the next intake session lists no open incidents. Covered by `tests/test_server.py::test_reset_hangs_up_open_calls_so_the_next_call_starts_fresh`.
 
 ## 2. Server hooks (after `add-officer-dispatch` is applied)
 
