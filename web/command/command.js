@@ -19,7 +19,10 @@ const AGENCY_SHORT = {police: "Police", rescue: "Rescue center"};
 // Replay speed for testers: ?speed=4 runs the two-minute replay in 30 s. Live mode ignores it.
 const SPEED = Math.min(20, Math.max(0.25, Number(params.get("speed")) || 1));
 // Live is the default: the page waits for real calls from the naga server. The simulated demo runs only on request (?mode=replay).
-const MODE = params.get("mode") === "replay" || params.get("feed") === "replay" ? "replay" : "live";
+// GitHub Pages has no naga server, so there the simulated data is the default and ?mode=live asks for the live screen.
+const STATIC_SITE = location.hostname.endsWith("github.io");
+const MODE = params.get("mode") === "replay" || params.get("feed") === "replay"
+  || (STATIC_SITE && params.get("mode") !== "live") ? "replay" : "live";
 const STYLES = {
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   night: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
@@ -1322,7 +1325,7 @@ function wire() {
     if (b.dataset.mode === MODE) return;
     const next = new URLSearchParams(location.search);
     if (b.dataset.mode === "replay") next.set("mode", "replay");
-    else { next.delete("mode"); next.delete("feed"); next.delete("speed"); }
+    else { next.delete("mode"); next.delete("feed"); next.delete("speed"); if (STATIC_SITE) next.set("mode", "live"); }
     location.search = next.toString();
   });
   document.addEventListener("keydown", (e) => {

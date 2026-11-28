@@ -12,6 +12,7 @@
 <p align="center">TSIN × OpenAI Codex Hackathon · London, 28 Nov 2026 · Track: Smart Cities and Global Connectivity · <a href="docs/hackathon.md">Context</a></p>
 
 <p align="center">
+  <a href="https://alejandropastorrubio.github.io/codex-hack/">Try it online</a> ·
   <a href="demo/">▶ Demo</a> ·
   <a href="#quick-start">Run it</a> ·
   <a href="docs/architecture.md">Architecture</a>
@@ -39,7 +40,7 @@ It is a **simulation**: teammates play the callers and responders, and no real e
 2. The on-duty police officer's phone rings in the browser. A briefing agent tells them by voice what was reported.
 3. The officer accepts, declines or passes the incident to the rescue center ("this needs a boat"). Only a responder can bring in the second agency, and the server records who asked and why.
 4. The rescue center's phone rings with that reason. They accept with an arrival time, and the caller still on the line hears it.
-5. A second citizen reports the same flood. The agent asks whether it is the incident already reported. On a yes it links the call instead of dispatching again, and says who is on the way and how many minutes are left.
+5. A second citizen reports the same flood. The agent recognises the incident already reported and links the call without asking, instead of dispatching again, and says who is on the way and how many minutes are left.
 6. A live dashboard shows every incident, each agency's status, who decided what and when, and the transcripts.
 
 People make every dispatch decision. The AI collects, links and briefs. It never invents a unit, an arrival time or an outcome: alerted is not accepted, and accepted is not arrived.
@@ -54,6 +55,7 @@ Three roles, each on a web page, no app to install:
 - **Callers** (`/`): talk to the AI call-taker from a browser.
 - **Police 191** (`/police`) and the **rescue center 199** (`/rescue`, rescue and fire): responders on their own phones. A page rings when an incident is sent to their agency.
 - **Command dashboard** (`/dashboard`): every incident, each agency's status and every conversation, live.
+- **Police command page** (`/web/command/`): the calls on a map of Bangkok, with a summary of the situation. **Try it online with simulated data: [https://alejandropastorrubio.github.io/codex-hack/](https://alejandropastorrubio.github.io/codex-hack/)** (fictional calls and synthetic voices; it runs on its own, without the server). The live mode needs the local server, so it works only on the demo laptop.
 
 ### Architecture
 

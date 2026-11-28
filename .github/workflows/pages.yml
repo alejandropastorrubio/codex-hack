@@ -1,0 +1,53 @@
+# Publishes the police command page with its simulated data to GitHub Pages.
+# Only web/command and the naga brand files go out: the call, officer and dispatch pages
+# need the local naga server, so they are not published.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/command/**"
+      - "web/img/brand/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble the static site
+        run: |
+          mkdir -p _site/img
+          cp -R web/command _site/command
+          cp -R web/img/brand _site/img/brand
+          printf '%s\n' \
+            '<!doctype html>' \
+            '<meta charset="utf-8">' \
+            '<meta http-equiv="refresh" content="0; url=command/">' \
+            '<title>naga</title>' \
+            '<a href="command/">Open the naga command page</a>' \
+            > _site/index.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

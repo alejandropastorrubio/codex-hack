@@ -19,3 +19,7 @@ Static page in `web/command/` (`index.html`, `command.css`, `command.js`, `scena
 
 - Basemap tiles and fonts need internet → the queue and evidence still work; the map shows a status line.
 - Names and clips are personal data → only fictional names and synthetic voices in the repo; live clips only from consenting teammates.
+
+## Public copy on GitHub Pages
+
+The workflow `.github/workflows/pages.yml` publishes only `web/command/` and `web/img/brand/` to https://alejandropastorrubio.github.io/codex-hack/, with a root page that redirects to `command/`. There is no server there, so on a `github.io` host the page opens the simulated data by default, and the Live button shows the offline screen that points to the local server. The call, officer and dispatch pages are not published: they need the server and its API key. The site is public even though the repository is private.
