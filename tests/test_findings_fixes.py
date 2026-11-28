@@ -52,11 +52,12 @@ def test_name_only_update_keeps_the_callers_report():
     assert incident.reports[0].caller_name == "Somsri"
 
 
-# 3. The caller's name is asked and kept with their report ------------------------------
+# 3. The caller's name is kept and used; asked only if the caller did not give it ------------------------------
 
-def test_intake_asks_for_the_name():
+def test_intake_asks_for_the_name_only_if_not_given():
     text = agent.intake_instructions()
-    assert "4. The caller's name." in text
+    assert "4. The caller's name." not in text
+    assert "Only if they have not given it, ask for it once" in text
     assert "callback" not in text                                  # dropped for speed (review-fixes)
     assert "callback_number" not in agent.REPORT_INCIDENT_TOOL["parameters"]["properties"]
     assert "caller_name" in agent.REPORT_INCIDENT_TOOL["parameters"]["properties"]

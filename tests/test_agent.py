@@ -30,7 +30,7 @@ def test_voice_and_turn_detection():
     config = agent.session_config()
     assert config["type"] == "realtime"
     assert config["audio"]["output"]["voice"] == "marin"
-    assert config["audio"]["output"]["speed"] == 1.15
+    assert config["audio"]["output"]["speed"] == 1.3
     assert config["audio"]["input"]["turn_detection"] == {"type": "semantic_vad"}
     assert config["audio"]["input"]["noise_reduction"] == {"type": "near_field"}
 
@@ -46,9 +46,9 @@ def test_intake_cannot_choose_the_agency():
 
 
 def test_voice_speed_override_is_clamped(monkeypatch):
-    monkeypatch.setenv("VOICE_SPEED", "1.3")
-    assert agent.session_config()["audio"]["output"]["speed"] == 1.3
+    monkeypatch.setenv("VOICE_SPEED", "1.2")
+    assert agent.session_config()["audio"]["output"]["speed"] == 1.2
     monkeypatch.setenv("VOICE_SPEED", "9")
     assert agent.voice_speed() == 1.5
     monkeypatch.setenv("VOICE_SPEED", "fast")
-    assert agent.voice_speed() == 1.15
+    assert agent.voice_speed() == 1.3

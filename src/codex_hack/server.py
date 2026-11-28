@@ -189,7 +189,7 @@ def create_app(
             return {
                 "status": "linked", "incident_id": incident.id,
                 "agencies": [{"agency": AGENCY_LABELS[a.agency], "status": a.status} for a in incident.assignments],
-                "instruction": f"{instruction} Tell them to stay on the line. One or two short sentences. Do not repeat what they told you.",
+                "instruction": f"{instruction} Tell them to stay on the line. One short sentence. Do not repeat what they told you.",
             }
 
         incident = store.create(call_id=call_id, type=report.incident_type, location=report.location,
