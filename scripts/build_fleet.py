@@ -4,7 +4,12 @@ Stations are real OpenStreetMap features (amenity=police, amenity=fire_station; 
 contributors) from the Overpass API. Routes follow real streets from the public OSRM demo router. The
 vehicles that drive them on the dashboard are simulated: they are not real units or real positions.
 
-    uv run python scripts/build_fleet.py
+    uv run python scripts/build_fleet.py               # stations, patrol loops and dispatch routes
+    uv run python scripts/build_fleet.py --routes-only  # keep the stations and loops, rebuild the dispatch routes
+
+Dispatch routes are prebuilt for every agency that accepts with an estimate in web/command/scenario.json, from the
+station the dashboard picks (fleet.js: the responder's own station, else the nearest one) to the caller's point, so the
+simulated data needs no router at run time. Live incidents elsewhere are routed by the browser.
 """
 
 from __future__ import annotations
@@ -20,6 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "web" / "command" / "fleet.json"
+SCENARIO = ROOT / "web" / "command" / "scenario.json"
 AGENT = "naga-hackathon-dashboard/0.1"
 OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter", "https://overpass.private.coffee/api/interpreter"]
 OSRM = "https://router.project-osrm.org/route/v1/driving/"
@@ -93,15 +99,73 @@ def loop(rng: random.Random, start: tuple[float, float] | None = None) -> list[l
     return route(pts + [pts[0]])
 
 
+def scenario_trips(police: list[dict], fire: list[dict]) -> list[tuple[dict, tuple[float, float]]]:
+    """(station, caller point) for each accepted line with an estimate on the desk, as fleet.js picks them."""
+    scenario = json.loads(SCENARIO.read_text())
+    duty = {r["agency"]: r["name"] for r in scenario.get("on_duty", [])}
+    calls = sorted((c for c in scenario["calls"] if c.get("focus") and c.get("live")), key=lambda c: c["at"])
+    first_call = {}
+    for c in calls:
+        first_call.setdefault(c["incident"], c["at"])
+
+    def point(incident: str, at: float) -> tuple[float, float]:
+        mine = [c for c in calls if c["incident"] == incident]
+        c = ([c for c in mine if c["at"] <= at] or mine)[-1]
+        return c["place"]["lat"], c["place"]["lng"]
+
+    def nearest(stations: list[dict], pt) -> dict:
+        return min(stations, key=lambda s: km(pt, (s["lat"], s["lng"])))
+
+    # Final state of every desk incident's agency lines, oldest incident first (fleet.js: deskIncidents).
+    lines: dict[tuple[str, str], dict] = {}
+    for u in sorted(scenario["updates"], key=lambda u: u["at"]):
+        if u["incident"] not in first_call:
+            continue
+        line = lines.setdefault((u["incident"], u["agency"]), {})
+        line.update({k: v for k, v in u.items() if k in ("status", "name", "eta")})
+        if u.get("status") == "accepted":
+            line["accepted_at"] = u["at"]
+    homes: dict[tuple[str, str], dict] = {}
+    trips = []
+    for (incident, agency), line in sorted(lines.items(), key=lambda kv: first_call[kv[0][0]]):
+        kind_stations = police if agency == "police" else fire
+        who = line.get("name") or duty.get(agency)
+        accepted = line.get("status") == "accepted" and line.get("eta") is not None
+        pt = point(incident, line["accepted_at"] if accepted else float("inf"))
+        home = homes.setdefault((agency, who), nearest(kind_stations, pt))
+        if accepted:
+            trips.append((home, pt))
+    return trips
+
+
+def dispatch_routes(police: list[dict], fire: list[dict]) -> list[dict]:
+    routes = []
+    for station, pt in scenario_trips(police, fire):
+        coords = route([(station["lat"], station["lng"]), pt])
+        # start and end are the requested points (station, caller), which the router snaps onto the street.
+        routes.append({"from": station["name"], "start": [station["lng"], station["lat"]], "end": [pt[1], pt[0]], "coords": coords})
+        print(f"route {station['name']} -> {pt}: {len(coords)} points")
+    return routes
+
+
 def main() -> int:
+    if "--routes-only" in sys.argv:
+        fleet = json.loads(OUT.read_text())
+        try:
+            fleet["dispatch_routes"] = dispatch_routes(fleet["police_stations"], fleet["fire_stations"])
+        except Exception as exc:
+            print(f"Could not build the routes: {exc}", file=sys.stderr)
+            return 1
+        OUT.write_text(json.dumps(fleet, ensure_ascii=False, separators=(",", ":")))
+        print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB), {len(fleet['dispatch_routes'])} dispatch routes")
+        return 0
     rng = random.Random(281126)
     try:
         police, fire = stations()
         print(f"{len(police)} police stations, {len(fire)} fire stations; nearest: {police[0]['name']}, {fire[0]['name']}")
         police_loops = [loop(rng) for _ in range(POLICE_CARS)]
         fire_loops = [loop(rng, (f["lat"], f["lng"])) for f in (fire * 3)[:FIRE_TRUCKS]]
-        nearest_fire = fire[0]
-        dispatch = route([(nearest_fire["lat"], nearest_fire["lng"]), ASOK])
+        routes = dispatch_routes(police, fire)
     except Exception as exc:  # network or service error: keep the previous file
         print(f"Could not build the fleet: {exc}", file=sys.stderr)
         return 1
@@ -112,10 +176,10 @@ def main() -> int:
         "fire_stations": fire,
         "police_loops": police_loops,
         "fire_loops": fire_loops,
-        "dispatch_routes": [{"from": nearest_fire["name"], "to": "Asok junction", "coords": dispatch}],
+        "dispatch_routes": routes,
     }
     OUT.write_text(json.dumps(fleet, ensure_ascii=False, separators=(",", ":")))
-    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB), dispatch route {len(dispatch)} points")
+    print(f"wrote {OUT} ({OUT.stat().st_size // 1024} KB), {len(routes)} dispatch routes")
     return 0
 
 

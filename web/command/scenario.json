@@ -3848,7 +3848,7 @@
   {
    "id": "C-1069",
    "live": true,
-   "at": 127,
+   "at": 176,
    "caller": {
     "name": "Rungnapa Kitti",
     "nameTh": "รุ่งนภา กิตติ",
@@ -3995,7 +3995,7 @@
   {
    "id": "C-1070",
    "live": true,
-   "at": 149,
+   "at": 198,
    "caller": {
     "name": "Wichai Boonmee",
     "nameTh": "วิชัย บุญมี",
@@ -4142,7 +4142,7 @@
   {
    "id": "C-1071",
    "live": true,
-   "at": 171,
+   "at": 220,
    "caller": {
     "name": "Ekkachai Sirimongkol",
     "nameTh": "เอกชัย สิริมงคล",
@@ -4289,7 +4289,7 @@
   {
    "id": "C-1072",
    "live": true,
-   "at": 193,
+   "at": 242,
    "caller": {
     "name": "Apichart Sombat",
     "nameTh": "อภิชาติ สมบัติ",
@@ -5734,6 +5734,167 @@
     0.019,
     0.0
    ]
+  },
+  {
+   "id": "C-1083",
+   "live": true,
+   "at": 123,
+   "caller": {
+    "name": "Krit Wattana",
+    "nameTh": "กฤต วัฒนา",
+    "phone": "083-•••-4126"
+   },
+   "place": {
+    "label": "Sukhumvit Soi 23, near Asok",
+    "district": "Watthana",
+    "precision": "street",
+    "lat": 13.7386,
+    "lng": 100.5625
+   },
+   "severity": "high",
+   "tags": [
+    "Open drain"
+   ],
+   "facts": {
+    "water": "Knee-high, pulling into an open drain",
+    "rising": "Unknown",
+    "people": "Pedestrians walking past",
+    "trapped": "None reported",
+    "injuries": "None, nobody hurt yet",
+    "hazards": "Drain cover off under the water"
+   },
+   "summary": "Open drain under knee-high water on Sukhumvit Soi 23; people walking past; nobody hurt yet.",
+   "incident": "INC-6",
+   "focus": true,
+   "transcript": [
+    {
+     "role": "agent",
+     "text": "Bangkok emergency line, what is your emergency?",
+     "t0": 0.0,
+     "t1": 3.34,
+     "show": 3.34
+    },
+    {
+     "role": "caller",
+     "text": "Hi, I'm on Sukhumvit Soi 23, just up from Asok. A drain cover came off and the water is pulling into the hole, people are walking right over it!",
+     "t0": 3.54,
+     "t1": 10.99,
+     "show": 10.99
+    },
+    {
+     "role": "agent",
+     "text": "Is anyone hurt, trapped or in danger?",
+     "t0": 11.19,
+     "t1": 13.71,
+     "show": 13.71
+    },
+    {
+     "role": "caller",
+     "text": "Not yet, but it's dark and they can't see it. Someone is going to fall in!",
+     "t0": 13.91,
+     "t1": 17.41,
+     "show": 17.41
+    },
+    {
+     "role": "agent",
+     "text": "An open drain on Sukhumvit Soi 23. Police (191) is being alerted. Please stay on the line.",
+     "t0": 17.61,
+     "t1": 24.37,
+     "show": 24.37
+    },
+    {
+     "role": "agent",
+     "text": "Update: Somchai from police is coming himself and will arrive in about 6 minutes.",
+     "t0": 24.57,
+     "t1": 29.72,
+     "show": 41.72
+    },
+    {
+     "role": "caller",
+     "text": "Okay, thank you. I'll keep people away from it.",
+     "t0": 29.92,
+     "t1": 31.91,
+     "show": 43.91
+    }
+   ],
+   "clip": "clips/C-1083.m4a",
+   "duration": 32.11,
+   "live_for": 45.41,
+   "peaks": [
+    0.296,
+    0.226,
+    0.121,
+    0.111,
+    0.312,
+    0.284,
+    0.144,
+    0.127,
+    0.827,
+    0.815,
+    0.623,
+    0.703,
+    0.431,
+    0.797,
+    0.694,
+    0.689,
+    0.805,
+    0.68,
+    0.63,
+    0.688,
+    0.581,
+    0.545,
+    0.635,
+    0.711,
+    0.525,
+    0.472,
+    0.489,
+    0.723,
+    0.573,
+    0.387,
+    0.318,
+    0.984,
+    0.722,
+    0.73,
+    0.684,
+    0.625,
+    1.0,
+    0.66,
+    0.812,
+    0.252,
+    0.323,
+    0.21,
+    0.14,
+    0.163,
+    0.2,
+    0.157,
+    0.175,
+    0.12,
+    0.322,
+    0.23,
+    0.141,
+    0.148,
+    0.133,
+    0.232,
+    0.134,
+    0.686,
+    0.037,
+    0.482,
+    0.496,
+    0.146,
+    0.312,
+    0.328,
+    0.405,
+    0.458,
+    0.239,
+    0.144,
+    0.047,
+    0.772,
+    0.906,
+    0.763,
+    0.632,
+    0.596
+   ],
+   "key": "demo-3"
   }
  ],
  "incidents": {
@@ -6016,6 +6177,10 @@
    "title": "On Nut BTS, exit 2",
    "agencies": []
   },
+  "INC-6": {
+   "title": "Open drain, Sukhumvit Soi 23",
+   "agencies": []
+  },
   "INC-22": {
    "title": "Min Buri market",
    "agencies": []
@@ -6168,20 +6333,61 @@
    "eta": 9
   },
   {
-   "at": 152.1,
+   "at": 147.9,
+   "incident": "INC-6",
+   "agency": "police",
+   "status": "ringing"
+  },
+  {
+   "at": 151.9,
+   "incident": "INC-6",
+   "agency": "police",
+   "status": "in_briefing",
+   "name": "Somchai",
+   "transcript": [
+    {
+     "role": "agent",
+     "text": "Open drain under knee-high water on Sukhumvit Soi 23, near Asok. People are walking past; nobody is hurt yet. One caller. Do you accept, and how many minutes until you arrive?"
+    }
+   ]
+  },
+  {
+   "at": 162.7,
+   "incident": "INC-6",
+   "agency": "police",
+   "status": "accepted",
+   "name": "Somchai",
+   "eta": 6,
+   "transcript": [
+    {
+     "role": "agent",
+     "text": "Open drain under knee-high water on Sukhumvit Soi 23, near Asok. People are walking past; nobody is hurt yet. One caller. Do you accept, and how many minutes until you arrive?"
+    },
+    {
+     "role": "responder",
+     "text": "I'm close. I'll go myself, about 6 minutes."
+    },
+    {
+     "role": "agent",
+     "text": "Accepted, about 6 minutes. Goodbye."
+    }
+   ]
+  },
+  {
+   "at": 201.1,
    "incident": "INC-2",
    "agency": "police",
    "status": "ringing"
   },
   {
-   "at": 161.1,
+   "at": 210.1,
    "incident": "INC-2",
    "agency": "police",
    "status": "in_briefing",
    "name": "Sgt. Chalerm K."
   },
   {
-   "at": 171.1,
+   "at": 220.1,
    "incident": "INC-2",
    "agency": "police",
    "status": "accepted",
@@ -6189,20 +6395,20 @@
    "eta": 8
   },
   {
-   "at": 171.7,
+   "at": 220.7,
    "incident": "INC-3",
    "agency": "police",
    "status": "ringing"
   },
   {
-   "at": 180.7,
+   "at": 229.7,
    "incident": "INC-3",
    "agency": "police",
    "status": "in_briefing",
    "name": "Lt. Pornthip S."
   },
   {
-   "at": 190.7,
+   "at": 239.7,
    "incident": "INC-3",
    "agency": "police",
    "status": "accepted",
@@ -6210,20 +6416,20 @@
    "eta": 6
   },
   {
-   "at": 191.8,
+   "at": 240.8,
    "incident": "INC-4",
    "agency": "police",
    "status": "ringing"
   },
   {
-   "at": 200.8,
+   "at": 249.8,
    "incident": "INC-4",
    "agency": "police",
    "status": "in_briefing",
    "name": "Sgt. Theerawat B."
   },
   {
-   "at": 210.8,
+   "at": 259.8,
    "incident": "INC-4",
    "agency": "police",
    "status": "accepted",
@@ -6231,20 +6437,20 @@
    "eta": 9
   },
   {
-   "at": 213.9,
+   "at": 262.9,
    "incident": "INC-5",
    "agency": "police",
    "status": "ringing"
   },
   {
-   "at": 222.9,
+   "at": 271.9,
    "incident": "INC-5",
    "agency": "police",
    "status": "in_briefing",
    "name": "Cpl. Rattana M."
   },
   {
-   "at": 232.9,
+   "at": 281.9,
    "incident": "INC-5",
    "agency": "police",
    "status": "accepted",

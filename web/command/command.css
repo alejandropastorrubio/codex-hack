@@ -528,18 +528,18 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
   position: relative; width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center;
   background: var(--panel); box-shadow: 0 6px 20px rgb(0 0 0 / .28); animation: beacon-in .6s cubic-bezier(.2, 1.4, .4, 1) both;
 }
-.eta-body::after {
-  content: ""; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px;
-  background: var(--panel); transform: rotate(45deg); border-radius: 0 0 3px 0; z-index: -1;
-}
 .eta-body svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .eta-track { fill: none; stroke: var(--line); stroke-width: 6; }
 .eta-prog { fill: none; stroke: var(--critical); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .4s linear; }
 .eta-text { position: relative; display: grid; justify-items: center; line-height: 1; }
 .eta-time { font: 700 1.2rem/1 var(--sans); color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.eta-unit { margin-top: .2rem; font: 600 .62rem/1 var(--sans); color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
-.eta-ring.is-due .eta-prog { stroke: var(--primary); }
-.eta-ring.is-due .eta-time { color: var(--primary); }
+.eta-who { margin-top: .2rem; max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 .66rem/1.1 var(--sans); color: var(--text-2); }
+.eta-ring.police .eta-prog { stroke: #2f6bde; }
+:root[data-theme="night"] .eta-ring.police .eta-prog { stroke: #7aa8ff; }
+.vehicle.police.dispatched { width: 18px; height: 32px; }
+/* City view: beacons shrink to their disc so several stations do not crowd the overview. */
+.fleet-hidden .beacon-tag, .fleet-hidden .beacon-ring { display: none; }
+.fleet-hidden .beacon-body { transform: scale(.55); }
 
 /* Sound button: waiting for the first click that browsers require before playing sound. */
 #sound.needs-click { color: var(--critical); animation: breathe 1.6s infinite; }

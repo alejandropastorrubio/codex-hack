@@ -140,6 +140,7 @@ PEOPLE = [
     ("Kriangsak Prom", "เกรียงศักดิ์ พรหม"), ("Nantana Ubol", "นันทนา อุบล"),
     ("Tawee Sangsri", "ทวี แสงศรี"), ("Rungnapa Kitti", "รุ่งนภา กิตติ"),
     ("Pairoj Thammasak", "ไพโรจน์ ธรรมศักดิ์"), ("Saowalak Pong", "เสาวลักษณ์ ปง"),
+    ("Krit Wattana", "กฤต วัฒนา"),  # caller three (demo-3), kept out of the shuffle so the other names do not change
 ]
 
 # Each call: key, place, when (minutes before load if negative float, or "+seconds" live),
@@ -417,9 +418,22 @@ CALLS = [
          lines=[("caller", "Soi 4 near Nana, water is at the knee now. Our hotel lobby is flooding."),
                 ("agent", "Is this the flooding already reported near Nana station?"),
                 ("caller", "Yes.")]),
+    # Caller three (desk): a second danger a few hundred metres from Asok while the rescue truck is on its way there.
+    # The same on-duty officer, who handed Asok to the rescue center, goes to this one himself.
+    dict(place="soi23street", at="+0", sev="high", tags=["Open drain"], incident="INC-6", key="demo-3", focus=True,
+         facts=dict(water="Knee-high, pulling into an open drain", rising="Unknown", people="Pedestrians walking past", trapped="None reported", injuries="None, nobody hurt yet", hazards="Drain cover off under the water"),
+         summary="Open drain under knee-high water on Sukhumvit Soi 23; people walking past; nobody hurt yet.",
+         lines=[("agent", "Bangkok emergency line, what is your emergency?"),
+                ("caller", "Hi, I'm on Sukhumvit Soi 23, just up from Asok. A drain cover came off and the water is pulling into the hole, people are walking right over it!"),
+                ("agent", "Is anyone hurt, trapped or in danger?"),
+                ("caller", "Not yet, but it's dark and they can't see it. Someone is going to fall in!"),
+                ("agent", "An open drain on Sukhumvit Soi 23. Police (191) is being alerted. Please stay on the line.",
+                 {"say": "An open drain on Sukhumvit Soi 23. Police, one nine one, is being alerted. Please stay on the line."}),
+                ("agent", "Update: Somchai from police is coming himself and will arrive in about 6 minutes.", {"hold": 12.0}),
+                ("caller", "Okay, thank you. I'll keep people away from it.")]),
 ]
 
-PEOPLE_FOR_KEY = {"demo-1": 0, "demo-2": 1}
+PEOPLE_FOR_KEY = {"demo-1": 0, "demo-2": 1, "demo-3": 42}
 
 # Agency lines per incident: initial state, then live updates (seconds after load).
 INCIDENTS = {
@@ -460,6 +474,7 @@ INCIDENTS = {
     "INC-3": dict(title="Bus stalled, Ratchada x Lat Phrao", agencies=[]),
     "INC-4": dict(title="Power line down, Ramkhamhaeng 24", agencies=[]),
     "INC-5": dict(title="On Nut BTS, exit 2", agencies=[]),
+    "INC-6": dict(title="Open drain, Sukhumvit Soi 23", agencies=[]),
     "INC-22": dict(title="Min Buri market", agencies=[]),
     "INC-23": dict(title="Vibhavadi frontage, Don Mueang", agencies=[]),
 }
@@ -484,6 +499,12 @@ POLICE_BRIEFING = [
     ("agent", "The caller said knee-high."),
     ("responder", "This needs a boat and a pump. Pass it to the rescue center."),
     ("agent", "The rescue center is being alerted and has the incident now. Goodbye."),
+]
+# Caller three: the same officer takes the open drain himself (he is a few minutes away), so no handover.
+POLICE_BRIEFING_DRAIN = [
+    ("agent", "Open drain under knee-high water on Sukhumvit Soi 23, near Asok. People are walking past; nobody is hurt yet. One caller. Do you accept, and how many minutes until you arrive?"),
+    ("responder", "I'm close. I'll go myself, about 6 minutes."),
+    ("agent", "Accepted, about 6 minutes. Goodbye."),
 ]
 RESCUE_BRIEFING = [
     ("agent", f"Flooding at Asok junction, knee-high, cars stalling, nobody hurt, one caller. {POLICE} from police passed this incident to you: it needs a boat and a pump. Do you accept, and how many minutes until you arrive?"),
@@ -515,6 +536,20 @@ def demo_updates(call_one: dict) -> list[dict]:
              requested_by=dict(name=POLICE, agency="police", reason=BOAT)),
         dict(at=at(rung, 27), incident=inc, agency="rescue", status="in_briefing", name=RESCUE, transcript=briefing(RESCUE_BRIEFING, 1)),
         dict(at=round(accepted, 1), incident=inc, agency="rescue", status="accepted", name=RESCUE, eta=5, transcript=briefing(RESCUE_BRIEFING, 3)),
+    ]
+
+
+def drain_updates(call: dict) -> list[dict]:
+    """Police steps for caller three: rung after the read-back, accepted 2 s before the caller hears the update."""
+    lines = call["transcript"]
+    rung = call["at"] + next(l for l in lines if "being alerted" in l["text"])["show"] + 0.5
+    accepted = call["at"] + next(l for l in lines if l["text"].startswith("Update:"))["show"] - 2
+    inc = call["incident"]
+    return [
+        dict(at=round(rung, 1), incident=inc, agency="police", status="ringing"),
+        dict(at=round(rung + 4, 1), incident=inc, agency="police", status="in_briefing", name=POLICE, transcript=briefing(POLICE_BRIEFING_DRAIN, 1)),
+        dict(at=round(max(accepted, rung + 9), 1), incident=inc, agency="police", status="accepted", name=POLICE, eta=6,
+             transcript=briefing(POLICE_BRIEFING_DRAIN, 3)),
     ]
 
 
@@ -667,10 +702,13 @@ def main() -> int:
     one = next(c for c in calls if c.get("key") == "demo-1")
     two = next(c for c in calls if c.get("key") == "demo-2")
     two["at"] = round(one["at"] + one["live_for"] + 3)
+    # Caller three rings in 4 s after caller two hangs up.
+    three = next(c for c in calls if c.get("key") == "demo-3")
+    three["at"] = round(two["at"] + two["live_for"] + 4)
     # The extra desk calls follow caller two, about 22 s apart; police answers and accepts each one.
     officers = [("Sgt. Chalerm K.", 8), ("Lt. Pornthip S.", 6), ("Sgt. Theerawat B.", 9), ("Cpl. Rattana M.", 12)]
     extra_updates = []
-    start = two["at"] + two["live_for"] + 8
+    start = three["at"] + three["live_for"] + 8
     for i, call in enumerate(c for c in calls if c.get("key", "").startswith("extra-")):
         call["at"] = round(start + 22 * i)
         alerted = call["at"] + next(l for l in call["transcript"] if "being alerted" in l["text"])["show"] + 0.5
@@ -680,7 +718,7 @@ def main() -> int:
             dict(at=round(alerted + 9, 1), incident=call["incident"], agency="police", status="in_briefing", name=name),
             dict(at=round(alerted + 19, 1), incident=call["incident"], agency="police", status="accepted", name=name, eta=eta),
         ]
-    updates = [*demo_updates(one), *extra_updates, *UPDATES]
+    updates = [*demo_updates(one), *drain_updates(three), *extra_updates, *UPDATES]
     updates.sort(key=lambda u: u["at"])
     end = two["at"] + two["live_for"]
     print(f"demo: caller one at {one['at']}s, caller two at {two['at']}s, last step at {updates[-1]['at']}s, caller two hangs up at {end:.0f}s")

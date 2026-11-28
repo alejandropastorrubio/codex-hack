@@ -1,35 +1,41 @@
 "use strict";
 
-/* Simulated fleet on real streets (fleet.json, built by scripts/build_fleet.py), and the story of the desk's incident told
-   on the map. Stations are real OpenStreetMap features; the police cars and fire trucks are simulated, never real units.
+/* Simulated fleet on real streets (fleet.json, built by scripts/build_fleet.py), and the response to the desk's incidents
+   told on the map. Stations are real OpenStreetMap features; police cars and fire trucks are simulated, never real units.
 
-   Each step follows the recorded agency statuses of the desk's incident, and the camera goes where the step happens:
-   - police rung       -> close-up on the nearest police station (a blue beacon), then the station and the incident,
-                          joined by the alert line;
-   - rescue requested  -> close-up on the nearest fire station (a red beacon with its alarm), then the station and the
-                          incident;
-   - rescue accepted   -> the route is drawn, one truck leaves that station with its siren on and the camera follows it.
-                          It takes the minutes the responder said: an estimate, never a confirmed arrival. */
+   Everything follows the recorded agency lines of every incident on the desk:
+   - an agency rung     -> its station becomes a beacon (blue police, red fire) joined to the incident by an alert line;
+   - an agency accepts  -> one of its vehicles drives from the station to the point that incident's caller gave, with
+                           the route drawn and a ring counting down the minutes the responder said (an estimate, never a
+                           confirmed arrival). Several vehicles can be on the way at once, to different points.
+   - the same responder accepts again (the on-duty officer takes a second incident) -> the same vehicle goes on, from
+                           where it is, to the new point.
+   Live data: the camera goes where each step happens, with sound. Simulated data: a still snapshot, no camera or sound. */
 
 const fleet = (() => {
   const PATROL_SPEED = 13;      // m/s, about 47 km/h: visibly moving at street zoom without racing
   const SHOW_FROM_ZOOM = 11.5;  // vehicles and stations hide on the city overview and the globe
   const CLOSE_ZOOM = 16.4;      // the close-up on a station
-  const FOLLOW_EVERY = 2400;    // ms between camera moves while following the truck
+  const FOLLOW_EVERY = 2400;    // ms between camera moves while following a vehicle
+  const NEARBY_M = 3000;        // trips this close to the main incident share its opening view
+  const still = MODE === "replay";
   let data = null;
   let loading = null;
   let raf = 0;
   let lastFrame = 0;
   let lastDash = 0;
   let dashStep = 0;
+  let lastRings = 0;
+  let fireShown = false;
   const units = [];
   const stationMarkers = new Map();
-  const beacons = {};
-  const links = {};
-  const story = {incident: null, seen: new Set(), dispatch: null, police: null, fire: null};
+  const beacons = new Map();   // "police:Lumpini Police Station" -> beacon
+  const links = new Map();     // "INC-1:police" -> alert line
+  const trips = new Map();     // "INC-1:rescue" -> a vehicle on its way
+  const vehicles = new Map();  // "police:Somchai" -> that responder's vehicle
+  const homes = new Map();     // "police:Somchai" -> the station that responder answers from
+  const seen = new Set();      // steps already shown (camera and sound play once per step)
   const cam = {token: 0, until: 0, userUntil: 0, lastFollow: 0};
-  // Simulated data is a still snapshot: the story is drawn as it stands, without camera moves or sound.
-  const still = MODE === "replay";
   const play = (name, ...args) => { if (!still && typeof sound !== "undefined") sound.play(name, ...args); };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,8 +81,8 @@ const fleet = (() => {
   const lngLatOf = (s) => [s.lng, s.lat];
 
   /* ---------- camera ---------- */
-  // A cue is a short sequence of shots with hold times. A newer cue replaces the one playing; while one plays,
-  // or while the user is moving the map, nothing else moves the camera.
+  // A cue is a short sequence of shots with hold times. A newer cue replaces the one playing; while one plays, or while
+  // the user is moving the map, nothing else moves the camera. The still snapshot never moves it.
   function cue(shots) {
     if (still) return;
     const token = ++cam.token;
@@ -121,7 +127,7 @@ const fleet = (() => {
     const {lngLat, heading} = at(u.p, u.pos);
     u.marker.setLngLat(lngLat);
     u.marker.setRotation(heading);
-    u.ringMarker?.setLngLat(lngLat);
+    u.trip?.ringMarker?.setLngLat(lngLat);
   }
 
   /* ---------- stations and beacons ---------- */
@@ -144,27 +150,28 @@ const fleet = (() => {
     return entry;
   }
 
-  // A beacon is the station's big circular marker while it takes part in the incident.
-  function beacon(kind, s, distance) {
-    if (beacons[kind]?.name === s.name) return beacons[kind];
-    beacons[kind]?.marker.remove();
+  // A beacon is a station's big circular marker while it takes part in a response. It shows the latest step there.
+  function beacon(kind, s) {
+    const key = `${kind}:${s.name}`;
+    if (beacons.has(key)) return beacons.get(key);
     const el = document.createElement("div");
     el.className = `beacon ${kind}`;
     el.innerHTML = `<div class="beacon-body">
       <span class="beacon-ring"></span><span class="beacon-ring"></span><span class="beacon-ring"></span>
       <span class="beacon-disc"><svg viewBox="0 0 24 24" aria-hidden="true">${kind === "police" ? BADGE : FIRE}</svg></span>
-      <span class="beacon-tag"><span class="beacon-kind">${kind === "police" ? "Police station" : "Fire &amp; rescue station"} · ${fmtKm(distance)}</span><b class="beacon-name"></b><span class="beacon-status"></span></span>
+      <span class="beacon-tag"><span class="beacon-kind"></span><b class="beacon-name"></b><span class="beacon-status"></span></span>
     </div>`;
     el.querySelector(".beacon-name").textContent = s.name;
     el.title = s.nameTh ? `${s.name} · ${s.nameTh}` : s.name;
     const marker = new maplibregl.Marker({element: el}).setLngLat(lngLatOf(s)).addTo(map);
     stationMarker(kind, s).el.classList.add("is-beacon");
-    beacons[kind] = {name: s.name, el, marker, status: el.querySelector(".beacon-status")};
-    return beacons[kind];
+    const b = {el, marker, s, kind0: kind, kind: el.querySelector(".beacon-kind"), status: el.querySelector(".beacon-status")};
+    beacons.set(key, b);
+    return b;
   }
-  function setBeacon(kind, text, mode) {
-    const b = beacons[kind];
-    if (!b) return;
+  function setBeacon(b, {text, mode, km, kind}) {
+    const label = `${kind === "police" ? "Police station" : "Fire & rescue station"} · ${km}`;
+    if (b.kind.textContent !== label) b.kind.textContent = label;
     if (b.status.textContent !== text) b.status.textContent = text;
     b.el.dataset.mode = mode; // alert: rings fast and the disc shakes; talk: slow rings; calm: still
   }
@@ -177,40 +184,38 @@ const fleet = (() => {
     const light = state.theme === "light";
     map.addSource("fleet-links", {type: "geojson", data: EMPTY});
     map.addSource("fleet-route", {type: "geojson", data: EMPTY});
-    const police = light ? "#2f6bde" : "#7aa8ff";
-    const fire = light ? "#d63a3f" : "#ff6a50";
+    const color = ["match", ["get", "kind"], "police", light ? "#2f6bde" : "#7aa8ff", light ? "#d63a3f" : "#ff6a50"];
     const casing = light ? "#ffffff" : "#0b1719";
-    // The alert lines: straight, dashed and flowing, from the incident to each station that was rung.
+    // Alert lines: straight, dashed and flowing, from an incident to each station rung for it.
     map.addLayer({id: "fleet-links-casing", type: "line", source: "fleet-links", layout: {"line-cap": "round"}, paint: {
       "line-color": casing, "line-width": 7, "line-opacity": ["case", ["get", "active"], 0.8, 0.35],
     }});
     map.addLayer({id: "fleet-links", type: "line", source: "fleet-links", layout: {"line-cap": "butt"}, paint: {
-      "line-color": ["match", ["get", "kind"], "police", police, fire],
-      "line-width": 3.5, "line-opacity": ["case", ["get", "active"], 1, 0.35], "line-dasharray": [0, 4, 3],
+      "line-color": color, "line-width": 3.5, "line-opacity": ["case", ["get", "active"], 1, 0.35], "line-dasharray": [0, 4, 3],
     }});
-    // The truck's route: driven part solid, the part ahead dashed and flowing towards the incident.
+    // Routes: the driven part solid, the part ahead dashed and flowing towards the incident (blue police, red fire).
     map.addLayer({id: "fleet-route-casing", type: "line", source: "fleet-route", layout: {"line-cap": "round", "line-join": "round"}, paint: {
       "line-color": casing, "line-width": 11, "line-opacity": 0.9,
     }});
     map.addLayer({id: "fleet-route-done", type: "line", source: "fleet-route", filter: ["==", ["get", "part"], "done"], layout: {"line-cap": "round", "line-join": "round"}, paint: {
-      "line-color": fire, "line-width": 6, "line-opacity": 0.55,
+      "line-color": color, "line-width": 6, "line-opacity": 0.5,
     }});
     map.addLayer({id: "fleet-route-ahead", type: "line", source: "fleet-route", filter: ["==", ["get", "part"], "ahead"], layout: {"line-join": "round"}, paint: {
-      "line-color": fire, "line-width": 6, "line-dasharray": [0, 4, 3],
+      "line-color": color, "line-width": 6, "line-dasharray": [0, 4, 3],
     }});
     renderLines();
   }
   function renderLines() {
     if (!state.mapReady || !map.getSource("fleet-links")) return;
-    map.getSource("fleet-links").setData({type: "FeatureCollection", features: Object.entries(links).map(([kind, l]) => line(l.coords, {kind, active: l.active}))});
-    const d = story.dispatch;
-    if (!d?.unit) { map.getSource("fleet-route").setData(EMPTY); return; }
-    const p = d.unit.p;
-    const drawn = p.total * Math.min(1, (Date.now() - d.drawFrom) / 1400); // the route draws itself from the station
-    map.getSource("fleet-route").setData({type: "FeatureCollection", features: [
-      line(slice(p, 0, Math.min(d.unit.pos, drawn)), {part: "done"}),
-      line(slice(p, d.unit.pos, drawn), {part: "ahead"}),
-    ].filter((f) => f.geometry.coordinates.length > 1)});
+    map.getSource("fleet-links").setData({type: "FeatureCollection", features: [...links.values()].map((l) => line(l.coords, {kind: l.kind, active: l.active}))});
+    const features = [];
+    for (const t of trips.values()) {
+      if (!t.unit || t.superseded) continue;
+      const p = t.p;
+      const drawn = p.total * Math.min(1, (Date.now() - t.drawFrom) / 1400); // a new route draws itself from the station
+      features.push(line(slice(p, 0, Math.min(t.unit.pos, drawn)), {part: "done", kind: t.kind}), line(slice(p, t.unit.pos, drawn), {part: "ahead", kind: t.kind}));
+    }
+    map.getSource("fleet-route").setData({type: "FeatureCollection", features: features.filter((f) => f.geometry.coordinates.length > 1)});
   }
   // Flowing dashes: step through dash patterns (the MapLibre animated-line technique).
   const DASH = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
@@ -219,136 +224,197 @@ const fleet = (() => {
     for (const id of ["fleet-links", "fleet-route-ahead"]) if (map.getLayer(id)) map.setPaintProperty(id, "line-dasharray", DASH[dashStep]);
   }
 
-  /* ---------- the ETA ring ---------- */
-  function ringEl() {
+  /* ---------- the countdown ring ---------- */
+  // A ring above a vehicle on its way, counting down the responder's estimate (the same countdown as the situation
+  // panel). When it runs out the ring goes away: the station's beacon says "Estimate reached", never "arrived".
+  function addRing(t) {
     const el = document.createElement("div");
-    el.className = "eta-ring";
+    el.className = `eta-ring ${t.kind}`;
     el.innerHTML = `<div class="eta-body"><svg viewBox="0 0 72 72" aria-hidden="true"><circle class="eta-track" cx="36" cy="36" r="31"/><circle class="eta-prog" cx="36" cy="36" r="31" pathLength="100"/></svg>
-      <span class="eta-text"><b class="eta-time"></b><small class="eta-unit">min left</small></span></div>`;
-    return el;
+      <span class="eta-text"><b class="eta-time"></b><small class="eta-who"></small></span></div>`;
+    // The responder's name without the rank ("Sgt. Theerawat B." -> "Theerawat B."), so the ring says whose vehicle it is.
+    el.querySelector(".eta-who").textContent = (t.who || (t.kind === "police" ? "Police" : "Rescue")).replace(/^(?:Sgt|Lt|Cpl|Capt|Pol|Maj|Col)\.?\s+/i, "");
+    el.title = `${t.who || "Responder"}: their estimate, counting down`;
+    t.ring = el;
+    t.ringTime = el.querySelector(".eta-time");
+    t.ringProg = el.querySelector(".eta-prog");
+    t.ringMarker = new maplibregl.Marker({element: el, anchor: "center", offset: RING_SPOTS[0]}).setLngLat(t.p.coords[0]).addTo(map);
+    t.spot = 0;
   }
-  function renderRing(u) {
-    const d = u.dispatch;
-    const left = Math.max(0, d.acceptedAt + d.durationMs - Date.now());
-    // The same countdown as the response steps in the situation panel (a sped-up replay counts down faster).
-    const k = 1 - left / d.durationMs;
-    const time = left > 0 ? `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}` : "Due";
-    if (u.ringTime.textContent !== time) {
-      u.ringTime.textContent = time;
-      u.ringUnit.textContent = left > 0 ? "min left" : "estimate";
+  // A ring sits above its vehicle unless that covers a station's beacon or another ring; then below, left or right.
+  const RING_SPOTS = [[0, -60], [0, 60], [-62, 0], [62, 0]];
+  function placeRings() {
+    const taken = [...document.querySelectorAll(".beacon-disc, .beacon-tag")].map((el) => el.getBoundingClientRect());
+    const hits = (r) => taken.some((o) => r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top);
+    for (const t of activeTrips()) {
+      if (!t.ringMarker) continue;
+      const at0 = map.project(at(t.p, t.unit.pos).lngLat);
+      const box = map.getContainer().getBoundingClientRect();
+      const size = t.ring.offsetWidth || 76;
+      const rect = ([dx, dy]) => {
+        const x = box.left + at0.x + dx - size / 2, y = box.top + at0.y + dy - size / 2;
+        return {left: x, right: x + size, top: y, bottom: y + size};
+      };
+      const spot = RING_SPOTS.findIndex((s) => !hits(rect(s)));
+      const pick = spot < 0 ? 0 : spot;
+      if (pick !== t.spot) { t.spot = pick; t.ringMarker.setOffset(RING_SPOTS[pick]); }
+      taken.push(rect(RING_SPOTS[pick]));
     }
-    u.ringProg.style.strokeDashoffset = String(100 - k * 100);
-    u.ring.classList.toggle("is-due", left === 0);
-    u.el.classList.toggle("is-due", left === 0);
+  }
+  function dropRing(t) {
+    t.ringMarker?.remove();
+    t.ringMarker = null;
+  }
+  function renderRing(t) {
+    const left = Math.max(0, t.acceptedAt + t.durationMs - Date.now());
+    if (!t.ringMarker) return left;
+    const time = `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")}`;
+    if (t.ringTime.textContent !== time) t.ringTime.textContent = time;
+    t.ringProg.style.strokeDashoffset = String(100 * (left / t.durationMs));
     return left;
   }
 
-  /* ---------- story ---------- */
-  function deskIncident() {
-    const calls = focusCalls().filter((c) => c.place?.lat != null);
-    if (!calls.length) return null;
-    // Once a story has started on the map it stays with its incident.
-    let id = story.incident && calls.some((c) => c.incident === story.incident) ? story.incident : null;
-    if (!id) {
-      // The most severe incident; between equals, the one whose response has gone furthest (most agencies rung).
-      const ids = [...new Set(calls.map((c) => c.incident))];
-      const rung = (x) => state.incidents[x]?.agencies?.length || 0;
-      id = ids.map((x) => ({x, f: incidentFacts(x)}))
-        .sort((a, b) => SEV_RANK[a.f.severity] - SEV_RANK[b.f.severity] || rung(b.x) - rung(a.x))[0].x;
+  /* ---------- the response, from the agency lines ---------- */
+  const kindOf = (agency) => (agency === "police" ? "police" : "fire");
+  const stationsOf = (kind) => (kind === "police" ? data.police_stations : data.fire_stations) || [];
+  // Who answers a line: its responder, or while it still rings, the one on duty for that agency.
+  const responderOf = (a) => a.name || state.onDuty?.find((r) => r.agency === a.agency)?.name || null;
+
+  // Every incident on the desk that has a located call, its calls oldest first.
+  function deskIncidents() {
+    const byId = new Map();
+    for (const c of focusCalls()) {
+      if (c.place?.lat == null) continue;
+      if (!byId.has(c.incident)) byId.set(c.incident, []);
+      byId.get(c.incident).push(c);
     }
-    const c = calls.find((x) => x.incident === id);
-    return {id, point: [c.place.lng, c.place.lat], inc: state.incidents[id] || {agencies: []}};
+    // Oldest incident first, so a responder's own station is the one they first answered from.
+    return [...byId].map(([id, calls]) => ({id, calls: calls.sort((a, b) => a.time - b.time), inc: state.incidents[id] || {agencies: []}}))
+      .sort((a, b) => a.calls[0].time - b.calls[0].time);
+  }
+  // Where to go: the latest caller's point when the agency accepted (a later caller may stand somewhere else).
+  function pointAt(d, t = Infinity) {
+    const c = [...d.calls].reverse().find((x) => x.time <= t) || d.calls[0];
+    return [c.place.lng, c.place.lat];
+  }
+  const lastAt = (a) => a.history?.at(-1)?.at || 0;
+  const acceptedAtOf = (a) => a.history?.find((h) => h.status === "accepted")?.at || Date.now();
+  // The station a line is answered from: the responder's own station once known, else the nearest to the incident.
+  function stationFor(kind, a, point) {
+    const who = responderOf(a);
+    const key = who && `${kind}:${who}`;
+    if (key && homes.has(key)) return homes.get(key);
+    const s = nearest(stationsOf(kind), point)?.s;
+    if (key && s) homes.set(key, s);
+    return s;
   }
 
   const POLICE_TEXT = {
     ringing: () => "Calling the duty officer…", in_briefing: (a) => `Briefing ${a.name || "the officer"}`,
-    accepted: (a) => `${a.name || "Officer"} accepted${a.eta != null ? ` · ${a.eta} min` : ""}`,
-    handed_over: () => "Handed to rescue", declined: () => "Declined", unanswered: () => "No answer",
+    accepted: (a) => (a.eta != null ? `${a.name || "Officer"} on the way · ~${a.eta} min` : `${a.name || "Officer"} accepted`),
+    handed_over: () => "Handed to rescue", declined: () => "Declined", unanswered: () => "No answer", no_unit: () => "No officer free",
   };
   const FIRE_TEXT = {
     // Short: "Needs a boat and a pump" -> "Alarm · boat and pump".
     ringing: (a) => (a.requested_by?.reason ? `Alarm · ${a.requested_by.reason.replace(/^needs\s+/i, "").replace(/\b(?:a|an|the)\s+/gi, "")}` : "Alarm"),
     in_briefing: (a) => `Briefing ${a.name || "the crew"}`,
-    accepted: (a) => `On the way${a.eta != null ? ` · ~${a.eta} min` : ""}`,
+    accepted: (a) => (a.eta != null ? `On the way · ~${a.eta} min` : "Accepted"),
     declined: () => "Declined", unanswered: () => "No answer", no_unit: () => "No unit free",
   };
   const modeOf = (status) => (status === "ringing" ? "alert" : status === "in_briefing" ? "talk" : "calm");
 
   function sync() {
     if (!data || !state.mapReady) return;
-    const desk = deskIncident();
-    if (!desk) return;
-    if (story.incident !== desk.id) Object.assign(story, {incident: desk.id, seen: new Set()});
-    const agencies = desk.inc.agencies || [];
-    const police = agencies.find((a) => a.agency === "police");
-    const rescue = agencies.find((a) => a.agency === "rescue" || a.agency === "fire");
+    const desk = deskIncidents();
     const fresh = [];
-    const first = (key) => !story.seen.has(key) && story.seen.add(key);
-
-    if (police && police.status !== "no_unit" && data.police_stations?.length) {
-      const near = story.police ||= nearest(data.police_stations, desk.point);
-      beacon("police", near.s, near.d);
-      setBeacon("police", (POLICE_TEXT[police.status] || (() => "Police alerted"))(police), modeOf(police.status));
-      links.police = {coords: [desk.point, lngLatOf(near.s)], active: police.status === "ringing" || police.status === "in_briefing"};
-      if (first("police")) fresh.push("police");
-      if (police.status === "in_briefing" && first("police:talk")) fresh.push("talk");
-    }
-    if (rescue && data.fire_stations?.length) {
-      const near = story.fire ||= nearest(data.fire_stations, desk.point);
-      if (first("fire")) {
-        fresh.push("fire");
-        for (const s of data.fire_stations) stationMarker("fire", s);
-        (data.fire_loops || []).forEach((coords, i) => addUnit("fire", coords, {offset: i * 700}));
+    const marks = [];
+    for (const d of desk) {
+      for (const a of d.inc.agencies || []) {
+        const kind = kindOf(a.agency);
+        const key = `${d.id}:${a.agency}`;
+        if (!stationsOf(kind).length || (a.status === "no_unit" && kind === "police")) continue;
+        const point = pointAt(d, a.status === "accepted" ? acceptedAtOf(a) : Infinity);
+        const s = stationFor(kind, a, point);
+        if (!s) continue;
+        if (kind === "fire" && !fireShown) {
+          fireShown = true;
+          for (const f of data.fire_stations) stationMarker("fire", f);
+          (data.fire_loops || []).forEach((coords, i) => addUnit("fire", coords, {offset: i * 700}));
+        }
+        const trip = trips.get(key);
+        const due = trip?.due && !trip.superseded;
+        const text = due ? "Estimate reached" : ((kind === "police" ? POLICE_TEXT : FIRE_TEXT)[a.status] || (() => "Alerted"))(a);
+        marks.push({b: beacon(kind, s), at: lastAt(a), text, mode: modeOf(a.status), km: fmtKm(meters(point, lngLatOf(s))), kind});
+        if (a.status === "ringing" || a.status === "in_briefing") links.set(key, {coords: [point, lngLatOf(s)], kind, active: true});
+        else if (a.status === "handed_over") links.set(key, {coords: [point, lngLatOf(s)], kind, active: false});
+        else links.delete(key);
+        const step = `${key}:${a.status}`;
+        if (!seen.has(step)) {
+          seen.add(step);
+          if (a.status === "ringing") fresh.push({type: kind === "police" ? "police" : "alarm", s, point, at: lastAt(a)});
+          else if (a.status === "in_briefing") fresh.push({type: "talk", at: lastAt(a)});
+        }
+        if (a.status === "accepted" && a.eta != null && !trips.has(key)) startTrip(key, d, a, kind, s);
       }
-      beacon("fire", near.s, near.d);
-      setBeacon("fire", (FIRE_TEXT[rescue.status] || (() => "Rescue alerted"))(rescue), modeOf(rescue.status));
-      links.fire = rescue.status === "accepted" ? undefined : {coords: [desk.point, lngLatOf(near.s)], active: rescue.status !== "declined"};
-      if (!links.fire) delete links.fire;
-      if (rescue.status === "in_briefing" && first("fire:talk")) fresh.push("talk");
-      if (rescue.status === "accepted" && rescue.eta != null && first("dispatch")) { fresh.push("dispatch"); dispatch(desk, rescue, near); }
+    }
+    // Several lines can share a station: its beacon shows the latest step, or how many of its vehicles are out.
+    marks.sort((x, y) => x.at - y.at).forEach((m) => setBeacon(m.b, m));
+    for (const b of beacons.values()) {
+      const out = activeTrips().filter((t) => t.station === b.s && t.kind === b.kind0).length;
+      if (out > 1) b.status.textContent = `${out} ${b.kind0 === "police" ? "cars" : "trucks"} on the way`;
     }
     renderLines();
 
-    // Several steps can arrive at once (a dashboard opened mid-incident): play the latest one only.
-    const step = fresh.includes("dispatch") ? "dispatch" : fresh.includes("fire") ? "fire" : fresh.includes("police") ? "police" : fresh.at(-1);
-    if (step === "police") {
-      play("police");
-      const s = lngLatOf(story.police.s);
-      cue([{move: closeUp(s), hold: 4400}, {move: frameOn([s, desk.point], 15.8, {pad: 0.004}), hold: 3000}]);
-    } else if (step === "fire") {
-      play("alarm");
-      const s = lngLatOf(story.fire.s);
-      cue([{move: closeUp(s), hold: 4800}, {move: frameOn([s, desk.point], 15.8, {pad: 0.004}), hold: 3000}]);
-    } else if (step === "talk") play("blip");
+    // Several steps can arrive at once (a dashboard opened mid-incident): show the latest one only.
+    const step = fresh.sort((x, y) => x.at - y.at).filter((f) => f.type !== "talk").at(-1) || fresh.at(-1);
+    if (!step) return;
+    if (step.type === "talk") return play("blip");
+    play(step.type);
+    const s = lngLatOf(step.s);
+    cue([{move: closeUp(s), hold: step.type === "alarm" ? 4800 : 4400}, {move: frameOn([s, step.point], 15.8, {pad: 0.004}), hold: 3000}]);
   }
 
-  async function dispatch(desk, rescue, near) {
-    story.dispatch = {incident: desk.id};
-    const coords = await routeTo(lngLatOf(near.s), desk.point);
-    const acceptedAt = rescue.history?.find((h) => h.status === "accepted")?.at || Date.now();
-    // The responder's minutes, scaled like the rest of a sped-up replay.
-    const durationMs = rescue.eta * 60_000;
-    const unit = addUnit("fire", coords, {loop: false, speed: 0});
-    unit.el.classList.add("dispatched");
-    unit.dispatch = {acceptedAt, durationMs};
-    // The countdown rides on its own marker above the truck, so it stays upright while the truck turns.
-    unit.ring = ringEl();
-    unit.ringTime = unit.ring.querySelector(".eta-time");
-    unit.ringUnit = unit.ring.querySelector(".eta-unit");
-    unit.ringProg = unit.ring.querySelector(".eta-prog");
-    unit.ringMarker = new maplibregl.Marker({element: unit.ring, anchor: "bottom", offset: [0, -22]}).setLngLat(coords[0]).addTo(map);
-    renderRing(unit);
-    Object.assign(story.dispatch, {unit, drawFrom: still ? 0 : Date.now(), due: false});
+  function startTrip(key, d, a, kind, s) {
+    const t = {key, incident: d.id, kind, station: s, who: a.name || null, acceptedAt: acceptedAtOf(a), durationMs: a.eta * 60_000, due: false, superseded: false};
+    trips.set(key, t);
+    t.ready = drive(t, d, a, kind, s);
+  }
+  async function drive(t, d, a, kind, s) {
+    const to = pointAt(d, t.acceptedAt);
+    const who = responderOf(a);
+    // The same responder accepting again: the vehicle they already drive goes on from where it is.
+    const prior = who ? vehicles.get(`${kind}:${who}`) : null;
+    const from = prior ? at(prior.p, prior.pos).lngLat : lngLatOf(s);
+    const coords = await routeTo(from, to);
+    t.p = path(coords);
+    if (prior) {
+      if (prior.trip) { prior.trip.superseded = true; dropRing(prior.trip); }
+      t.unit = prior;
+      prior.p = t.p;
+      prior.pos = 0;
+    } else {
+      t.unit = addUnit(kind, coords, {loop: false, speed: 0});
+    }
+    if (who) vehicles.set(`${kind}:${who}`, t.unit);
+    t.unit.trip = t;
+    t.unit.el.classList.add("dispatched");
+    t.unit.el.classList.remove("is-due");
+    t.drawFrom = still ? 0 : Date.now();
+    t.sirenAt = Date.now() + 25_000;
+    if (Date.now() < t.acceptedAt + t.durationMs) addRing(t);
+    else t.due = true;
+    renderRing(t);
+    place(t.unit);
+    sync();
     play("chime");
     setTimeout(() => play("siren", 9), 500);
-    story.dispatch.sirenAt = Date.now() + 25_000;
     cue([{move: frameOn(coords, 15.8, {pad: 0.003}), hold: 3600}]);
   }
 
   // A route from the station to the incident: the prebuilt one when the incident is where it was built for,
   // otherwise the public OSRM router, otherwise a straight line (still drawn honestly as an estimate).
   async function routeTo(from, to) {
-    const prebuilt = data.dispatch_routes?.find((r) => meters(r.coords.at(-1), to) < 400 && meters(r.coords[0], from) < 400);
+    const prebuilt = data.dispatch_routes?.find((r) => r.start && meters(r.start, from) < 5 && meters(r.end, to) < 5);
     if (prebuilt) return arrive(prebuilt.coords, to);
     try {
       const url = `https://router.project-osrm.org/route/v1/driving/${from[0]},${from[1]};${to[0]},${to[1]}?overview=full&geometries=geojson`;
@@ -364,46 +430,51 @@ const fleet = (() => {
     return [...(i > 0 ? coords.slice(0, i + 1) : coords), to];
   }
 
-  // While the truck drives in, the camera keeps the truck and the incident in view and closes in as it gets near.
+  // While vehicles drive in, the camera keeps the newest one and its incident in view and closes in as it gets near.
   function follow() {
-    const d = story.dispatch;
-    if (still || !d?.unit || busy() || Date.now() < cam.userUntil || d.due) return;
-    if (Date.now() - cam.lastFollow < FOLLOW_EVERY) return;
+    if (still || busy() || Date.now() < cam.userUntil || Date.now() - cam.lastFollow < FOLLOW_EVERY) return;
+    const t = activeTrips().sort((x, y) => y.acceptedAt - x.acceptedAt)[0];
+    if (!t) return;
     cam.lastFollow = Date.now();
-    const p = d.unit.p;
-    frameAround([at(p, d.unit.pos).lngLat, p.coords.at(-1)], 16.6, {duration: FOLLOW_EVERY + 200, ease: true, pad: 0.0016});
+    frameAround([at(t.p, t.unit.pos).lngLat, t.p.coords.at(-1)], 16.6, {duration: FOLLOW_EVERY + 200, ease: true, pad: 0.0016});
   }
+  const activeTrips = () => [...trips.values()].filter((t) => t.unit && !t.superseded && !t.due);
 
-  function tick(t) {
+  function tick(time) {
     raf = requestAnimationFrame(tick);
-    if (t - lastDash > 70) { lastDash = t; if (state.mapReady) flowDashes(); }
-    if (t - lastFrame < 33) return; // about 30 frames a second is plenty for cars
-    const dt = Math.min(0.2, (t - (lastFrame || t)) / 1000);
-    lastFrame = t;
+    if (time - lastDash > 70) { lastDash = time; if (state.mapReady) flowDashes(); }
+    if (time - lastFrame < 33) return; // about 30 frames a second is plenty for cars
+    const dt = Math.min(0.2, (time - (lastFrame || time)) / 1000);
+    lastFrame = time;
     const visible = map.getZoom() >= SHOW_FROM_ZOOM;
     document.body.classList.toggle("fleet-hidden", !visible);
     for (const u of units) {
-      if (u.dispatch) {
-        const k = Math.min(1, (Date.now() - u.dispatch.acceptedAt) / u.dispatch.durationMs);
-        u.pos = u.p.total * k;
-        const left = renderRing(u);
-        const d = story.dispatch;
-        if (left === 0 && !d.due) {
-          d.due = true;
+      const t = u.trip;
+      if (t && !t.superseded) {
+        u.pos = t.p.total * Math.min(1, (Date.now() - t.acceptedAt) / t.durationMs);
+        const left = renderRing(t);
+        if (left === 0 && !t.due) {
+          t.due = true;
+          dropRing(t);
+          u.el.classList.add("is-due");
           play("chime");
-          u.ringMarker.setOffset([-64, 34]); // beside the incident's pins, not over their labels
-          cue([{move: frameOn([u.p.coords.at(-1)], 16.4, {pad: 0.0012}), hold: 3000}]);
-        } else if (left > 0 && !still && Date.now() > d.sirenAt) {
-          d.sirenAt = Date.now() + 25_000;
+          sync();
+          cue([{move: frameOn([t.p.coords.at(-1)], 16.2, {pad: 0.0015}), hold: 3000}]);
+        } else if (left > 0 && !still && Date.now() > t.sirenAt) {
+          t.sirenAt = Date.now() + 25_000;
           play("siren", 3);
         }
-      } else if (visible) {
+      } else if (!t && visible) {
         u.pos += u.speed * dt;
         if (u.loop) u.pos %= u.p.total;
       }
-      if (visible || u.dispatch) place(u);
+      if (visible || t) place(u);
     }
-    if (story.dispatch?.unit) { renderLines(); follow(); }
+    if (activeTrips().length) {
+      renderLines();
+      follow();
+      if (time - lastRings > 250) { lastRings = time; placeRings(); }
+    }
   }
 
   async function init() {
@@ -423,26 +494,37 @@ const fleet = (() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(tick);
       sync();
+      await Promise.all([...trips.values()].map((t) => t.ready));
     })();
     return loading;
   }
 
-  // The desk's flyToFocus asks first: the story owns the camera while a step plays or a truck is on its way.
-  // A call about another incident still gets a short look, then the camera goes back to the truck.
+  // The desk's flyToFocus asks first: the response owns the camera while a step plays or a vehicle is on its way.
+  // A call about an incident with no vehicle on the way still gets a short look, then the camera goes back.
   function directs(incident, bounds) {
     if (still) return false;
-    if (busy() && incident === story.incident) return true;
-    if (!story.dispatch?.unit || story.dispatch.due) return busy();
-    if (incident !== story.dispatch.incident) cue([{move: () => frame(bounds, {maxZoom: 15, duration: 2400}), hold: 6000}]);
+    if (busy()) return true;
+    const active = activeTrips();
+    if (!active.length) return false;
+    if (!active.some((t) => t.incident === incident)) cue([{move: () => frame(bounds, {maxZoom: 15, duration: 2400}), hold: 6000}]);
     return true;
   }
 
-  // The opening view of the snapshot: the desk's main incident with the stations that answered it, framed at once.
+  // The snapshot's opening view: the main incident, the stations that answered it and the vehicles on their way nearby.
   function overview() {
-    const desk = deskIncident();
-    if (!desk) return fitCity(0);
-    const points = [desk.point, ...[story.police, story.fire].filter(Boolean).map((n) => lngLatOf(n.s))];
-    frameAround(points, 15.4, {duration: 0, pad: 0.004});
+    const desk = deskIncidents();
+    if (!desk.length) return fitCity(0);
+    const rung = (d) => d.inc.agencies?.length || 0;
+    const main = desk.map((d) => ({d, f: incidentFacts(d.id)}))
+      .sort((x, y) => SEV_RANK[x.f.severity] - SEV_RANK[y.f.severity] || rung(y.d) - rung(x.d))[0].d;
+    const home = pointAt(main);
+    const points = [home];
+    for (const t of trips.values()) {
+      if (!t.p || t.superseded) continue;
+      const ends = [t.p.coords[0], t.p.coords.at(-1)];
+      if (t.incident === main.id || ends.some((e) => meters(e, home) < NEARBY_M)) points.push(...ends);
+    }
+    frameAround(points, 15.4, {duration: 0, pad: 0.003});
   }
 
   return {init, sync, addLayers, directs, overview};
