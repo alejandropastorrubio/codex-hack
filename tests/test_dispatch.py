@@ -24,15 +24,15 @@ def drain(sub):
 
 def test_only_the_agency_is_rung():
     async def scenario(flow):
-        police, fire = flow.on_duty("police", "Somchai"), flow.on_duty("fire", "Niran")
-        drain(police), drain(fire)
+        police, rescue = flow.on_duty("police", "Somchai"), flow.on_duty("rescue", "Niran")
+        drain(police), drain(rescue)
         call = await flow.caller()
         await flow.tool(call, "report_incident", FLOOD)
-        return drain(police), drain(fire)
+        return drain(police), drain(rescue)
 
-    police_events, fire_events = run(scenario)
+    police_events, rescue_events = run(scenario)
     assert "ring" in [e["type"] for e in police_events]
-    assert fire_events == []
+    assert rescue_events == []
 
 
 def test_first_answer_wins():
@@ -60,7 +60,7 @@ def test_unknown_incident_or_agency_is_404():
         flow.on_duty("police", "Somchai")
         call = await flow.caller()
         await flow.tool(call, "report_incident", FLOOD)
-        return (await flow.answer("INC-9", "police", "X")).status_code, (await flow.answer("INC-1", "fire", "X")).status_code
+        return (await flow.answer("INC-9", "police", "X")).status_code, (await flow.answer("INC-1", "rescue", "X")).status_code
 
     assert run(scenario) == (404, 404)
 

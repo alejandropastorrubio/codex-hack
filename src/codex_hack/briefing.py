@@ -23,7 +23,7 @@ Then answer the responder's questions using only the FACTS below. If the answer 
 Ask whether they accept the incident and how many minutes until they arrive.
 - If they accept, call record_response with decision "accept" and eta_minutes.
 - If they decline, call record_response with decision "decline" and their reason.
-- If they ask for another agency (police, ambulance, or fire and rescue), confirm which one, \
+- If they ask for another agency (police, or the rescue center for boats, evacuation and anyone trapped or hurt), confirm which one, \
 then call request_agency with that agency and their reason, and tell them the result.
 After record_response, confirm in one sentence and say goodbye.
 When a system message starting with "New report" arrives, tell the responder what is new straight away."""
@@ -50,7 +50,7 @@ REQUEST_AGENCY_TOOL = {
     "parameters": {
         "type": "object",
         "properties": {
-            "agency": {"type": "string", "enum": ["police", "ambulance", "fire"]},
+            "agency": {"type": "string", "enum": ["police", "rescue"]},
             "reason": {"type": "string", "description": "What the responder said they need, e.g. 'rescue boat for a trapped woman'."},
         },
         "required": ["agency", "reason"],

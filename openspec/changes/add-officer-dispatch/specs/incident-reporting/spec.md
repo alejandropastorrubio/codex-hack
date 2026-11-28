@@ -18,7 +18,7 @@ The intake agent SHALL create an incident once it knows what happened, where, an
 - **THEN** no incident is created yet and the agent asks for the location
 
 ### Requirement: Agent selects the first responding agency
-The system SHALL dispatch each new incident to exactly one agency first: fire (199) for fires and for rescuing trapped people, ambulance (1669) for medical emergencies, police (191) for crime, traffic accidents, flooding without anyone trapped, and anything else. Other agencies join only through escalation.
+The system SHALL dispatch each new incident to exactly one agency first: the rescue center (199) for anyone trapped, hurt or needing evacuation, and for fires; police (191) for crime, traffic accidents, flooding where nobody is in danger, and anything else. There are two agencies: police and the rescue center. Other agencies join only through escalation.
 
 #### Scenario: Flooded road
 - **WHEN** the caller reports a flooded road with stalled cars and nobody trapped
@@ -26,11 +26,11 @@ The system SHALL dispatch each new incident to exactly one agency first: fire (1
 
 #### Scenario: Person trapped
 - **WHEN** the first caller already reports a person trapped in a car in rising water
-- **THEN** the incident is dispatched to fire first
+- **THEN** the incident is dispatched to the rescue center first
 
 #### Scenario: Medical emergency
 - **WHEN** the caller reports a person who collapsed and is not breathing
-- **THEN** the incident is dispatched to ambulance first
+- **THEN** the incident is dispatched to the rescue center first
 
 ### Requirement: Repeat report is linked to the open incident
 When a caller describes an incident that matches an open incident by place and kind, the agent SHALL ask the caller to confirm it is the same one. If confirmed, the system SHALL add the call as a further report on that incident, update its details, and SHALL NOT dispatch it again.
@@ -69,8 +69,8 @@ The system SHALL store each report's conversation on the incident, as lines labe
 While a caller of an incident is still connected, the agent on that call SHALL tell them each responder decision as soon as it is recorded.
 
 #### Scenario: Responder accepts
-- **WHEN** a fire responder accepts with an arrival time of 5 minutes and caller two is still on the line
-- **THEN** the agent tells caller two that fire and rescue accepted and are about 5 minutes away
+- **WHEN** a rescue center responder accepts with an arrival time of 5 minutes and caller two is still on the line
+- **THEN** the agent tells caller two that the rescue center accepted and is about 5 minutes away
 
 #### Scenario: Responder declines or does not answer
 - **WHEN** a responder declines or nobody answers the ring

@@ -14,7 +14,7 @@ These decisions replace the first draft of this document (TypeScript, Twilio pho
 |---|---|---|
 | Voice channel | Citizens talk to the agent from a web page (WebRTC to OpenAI Realtime). Responders are rung on an officer web page on their own phone and briefed by voice there. No phone numbers in the demo build. | Twilio numbers for citizens, the command officer and the rescue unit |
 | Stack | Python 3.12 with uv, FastAPI, one process on the presenter's laptop, state in memory, static HTML pages in `web/`, Server-Sent Events, a cloudflared tunnel so phones can reach the laptop over HTTPS. | TypeScript/Node, Supabase, Next.js, Railway/Vercel |
-| Roles | Three agencies: police (191), ambulance (1669), fire and rescue (199). A flood with nobody trapped goes to police first; police asks fire and rescue for a boat. | One command officer plus "Water Rescue 01" |
+| Roles | Three roles: civilian callers, police (191) and the rescue center (199). No ambulance role. A flood with nobody in danger goes to police first; police asks the rescue center for a boat. | One command officer plus "Water Rescue 01" |
 | Human approval | A second agency is rung only when a responder asks for it during their briefing. The agent confirms the agency before acting, and the server records who asked, the reason and the time. | Separate approval UI with scoped approval records |
 | Map | Not in this build. The dashboard shows incidents, reports and one status line per agency. A map is optional later work. | Live MapLibre map at the centre of the dashboard |
 | Scenario | Flooding at Asok junction (Sukhumvit Road), two callers, an elderly woman stuck in her car. | Trapped people in a building near Wat Arun |
@@ -33,10 +33,10 @@ The differentiator is the closed loop across humans, not a phone bot, a chatbot 
 1. A citizen opens the FloodLink call page and talks to the intake agent, which collects what happened, where, who is hurt or trapped, and a callback number, and turns the call into an incident.
 2. A second citizen reports the same flood. The agent asks whether it is the incident already reported; on yes, the call is added as a second report and the incident's details are updated, without dispatching again.
 3. The first agency's on-duty responder (police for a flood with nobody trapped) gets a ring on the officer page on their phone. A briefing agent tells them, by voice, what both callers reported.
-4. The police responder asks for fire and rescue with a boat. The agent confirms, the request is recorded, and the fire responder's phone rings with a briefing that says who asked and why.
-5. The fire responder accepts with an arrival time. Callers still on the line hear it, and the dashboard shows every step with the people and times involved.
+4. The police responder asks the rescue center for a boat. The agent confirms, the request is recorded, and the rescue center responder's phone rings with a briefing that says who asked and why.
+5. The rescue center responder accepts with an arrival time. Callers still on the line hear it, and the dashboard shows every step with the people and times involved.
 
-**What success looks like:** two live caller conversations; one correctly linked incident; one live police briefing; one recorded, human-requested escalation to fire and rescue; one acceptance with an arrival time on the live dashboard. No app installation for anyone. No hardcoded final answer or manually toggled status passed off as live AI.
+**What success looks like:** two live caller conversations; one correctly linked incident; one live police briefing; one recorded, human-requested escalation to the rescue center; one acceptance with an arrival time on the live dashboard. No app installation for anyone. No hardcoded final answer or manually toggled status passed off as live AI.
 
 **Non-goals:** replacing official emergency numbers, automated dispatch without human decisions, emergency medical diagnosis, certified flood prediction, nationwide production deployment, routing through floodwater, proving that lives were saved, or integrating with live public-safety systems in this hackathon. This is a controlled simulation with consenting teammates and fictional victims. Never call emergency numbers or real third-party responders. In the demo the intake agent answers as a Bangkok emergency line because the scenario simulates one; the product must not be advertised to the public as an emergency service, and the pitch and README say it is a simulation.
 
@@ -46,7 +46,7 @@ Thailand is a justified setting. The Thai Public Relations Department documented
 
 These sources support the *existence of the coordination workflow and the relevance of water rescue*. They do not establish that authorities lack equivalent software or that FloodLink is better than their existing systems. Do not claim adoption, partnership, access to emergency dispatch infrastructure, or a measured reduction in response time. The prototype could complement a command centre; it does not replace emergency services. Police being briefed first is a demo choice, not a claim that police alone command Thai flood response.
 
-Potential ecosystem: local disaster management (DDPM), the municipal command centre (BMA in Bangkok), fire and water rescue, emergency medical responders, trained volunteer rescue organisations, shelters and road authorities. Model them as agencies with capabilities and availability, not numbers to dial. Fire and rescue with a boat is the best demo escalation because a boat and a flooded road are concrete.
+Potential ecosystem: local disaster management (DDPM), the municipal command centre (BMA in Bangkok), fire and water rescue, emergency medical responders, trained volunteer rescue organisations, shelters and road authorities. Model them as agencies with capabilities and availability, not numbers to dial. The rescue center with a boat is the best demo escalation because a boat and a flooded road are concrete.
 
 Related approaches: public emergency lines and DDPM's LINE channel [R4]; satellite flood maps from GISTDA [R5] and Copernicus EMS [R6]; Floodboard's public flood dashboard [R7]. FloodLink's proposed contribution is linking citizen testimony to human-requested coordination with closed-loop acknowledgement. This is a positioning hypothesis, not a novelty search.
 
@@ -56,18 +56,18 @@ Setting: Asok junction, where Sukhumvit Road crosses Asok Montri Road in Bangkok
 
 | Stage | Conversation | Expected server and dashboard effect |
 |---|---|---|
-| 0 | Police and fire teammates open `/police` and `/fire` on their phones and go on duty. | Dashboard lists the on-duty responders under police and fire. No incidents. |
+| 0 | Police and rescue center teammates open `/police` and `/rescue` on their phones and go on duty. | Dashboard lists the on-duty responders under police and rescue center. No incidents. |
 | 1 | Caller one (laptop call page): Asok junction is flooded knee-high and cars are stalling; nobody is hurt. | Incident created: flood, Asok junction, no injuries, one report. Dispatched to police: the police phone rings. |
 | 2 | Caller two: the water is rising fast at Asok and an elderly woman is stuck in her car. The agent asks whether this is the flooding already reported at Asok junction; the caller confirms. | Second report linked to the same incident; summary now includes the trapped woman; no second dispatch. The ringing police card updates. |
-| 3 | Police answers. The briefing agent says, unprompted, that Asok junction is flooded, an elderly woman is stuck in her car and two callers reported it. Police asks fire and rescue for a boat; the agent confirms the agency. | Police line: in briefing. Fire line: ringing, "requested by" the police responder with their reason. |
-| 4 | Fire answers. The briefing opens with who requested fire and why. Fire accepts with "5 minutes". | Fire line: accepted, responder name, 5 min. |
-| 5 | Caller two, if still on the line, hears that fire and rescue accepted and are about 5 minutes away. | Every step and transcript visible on the dashboard. |
+| 3 | Police answers. The briefing agent says, unprompted, that Asok junction is flooded, an elderly woman is stuck in her car and two callers reported it. Police asks the rescue center for a boat; the agent confirms the agency. | Police line: in briefing. Rescue center line: ringing, "requested by" the police responder with their reason. |
+| 4 | The rescue center answers. The briefing opens with who requested it and why. It accepts with "5 minutes". | Rescue center line: accepted, responder name, 5 min. |
+| 5 | Caller two, if still on the line, hears that the rescue center accepted and is about 5 minutes away. | Every step and transcript visible on the dashboard. |
 
 Target duration: under 3 minutes, subject to model latency. Callers call one at a time in the demo; the design does not depend on it.
 
-Four contributors: caller (both calls from the laptop, or one teammate each), police on one phone, fire on another, and the presenter on the dashboard. Responder phones use earphones so they do not pick up the laptop speakers. Keep the officer page in the foreground; phones pause background tabs.
+Four contributors: caller (both calls from the laptop, or one teammate each), police on one phone, the rescue center on another, and the presenter on the dashboard. Responder phones use earphones so they do not pick up the laptop speakers. Keep the officer page in the foreground; phones pause background tabs.
 
-Unscripted element: caller two may add or change details; fire may give a different arrival time or decline; a ring may time out. The system must reflect what was actually said: declines and timeouts show as such, and nothing is re-dispatched automatically. Never make up a unit or an arrival time.
+Unscripted element: caller two may add or change details; the rescue center may give a different arrival time or decline; a ring may time out. The system must reflect what was actually said: declines and timeouts show as such, and nothing is re-dispatched automatically. Never make up a unit or an arrival time.
 
 ## 4. Architecture
 
@@ -146,7 +146,7 @@ Linking rules:
 Three static pages, large type. The caller and responder pages look like a phone call (decided 28 Nov 2026, replacing "restrained colours, no decorative animation"): dark call screen, round call controls, live captions as chat bubbles, a ringtone and not an alarm.
 
 - **Caller page (`/`):** a phone call to "Bangkok emergency line": Call, Mute and Hang up, ringback while connecting, call timer, live captions readable on a projector.
-- **Officer page (`/officer`, `/police`, `/fire`, `/ambulance`):** one page with a look per agency. `/police`, `/fire` and `/ambulance` lock the agency; `/officer` lets the responder choose. Name and "Go on duty" (unlocks sound and microphone, keeps the screen awake), then a standby screen with the agency emblem and a clock. When rung: a full-screen incoming call with the agency's ringtone (police a classic ring-ring, fire a short melody, ambulance a two-tone), vibration, type, location, summary, report count and, for escalations, who requested it (shown first on fire and ambulance). Answer starts the voice briefing with Mute and Hang up. Emblems load from `web/img/<agency>.png` when present, otherwise a drawn icon.
+- **Officer page (`/officer`, `/police`, `/rescue`):** one page with a look per agency. `/police` and `/rescue` lock the agency; `/officer` lets the responder choose. Name and "Go on duty" (unlocks sound and microphone, keeps the screen awake), then a standby screen with the agency emblem and a clock. When rung: a full-screen incoming call with the agency's ringtone (police a classic ring-ring, rescue center a short melody), vibration, type, location, summary, report count and, for escalations, who requested it (shown first on the rescue center). Answer starts the voice briefing with Mute and Hang up. Emblems load from `web/img/<agency>.png` when present, otherwise a drawn icon.
 - **Dashboard (`/dashboard`):** responders on duty in three agency columns; incident cards with one status line per agency (accepted lines show name and arrival time, declined lines the reason, escalations who requested them); a reports counter; collapsible transcripts per caller and per briefing. A dashboard opened late shows the current state.
 
 The caller and responder pages carry a "Simulation" label; the dashboard does not yet.
@@ -166,7 +166,7 @@ cloudflared tunnel --url http://localhost:8000
 
 Teammates open `https://<random>.trycloudflare.com/officer` on their phones. Phones need HTTPS for the microphone, so they use the tunnel even on the same Wi-Fi; mobile data also works. The tunnel URL changes when cloudflared restarts.
 
-Endpoints: `GET /` caller page, `GET /officer` (and `/police`, `/fire`, `/ambulance`), `GET /dashboard`, `GET /health`, `POST /api/call` (caller WebRTC offer), `POST /api/officer/call` (responder answer), `GET /api/events` (SSE, `role=dashboard` or `role=officer&agency=…&name=…`).
+Endpoints: `GET /` caller page, `GET /officer` (and `/police`, `/rescue`), `GET /dashboard`, `GET /health`, `POST /api/call` (caller WebRTC offer), `POST /api/officer/call` (responder answer), `GET /api/events` (SSE, `role=dashboard` or `role=officer&agency=…&name=…`).
 
 Environment: `OPENAI_API_KEY` in `.env` (never committed). Optional overrides: `REALTIME_MODEL`, `TRANSCRIBE_MODEL`, `RING_TIMEOUT_S`.
 
@@ -193,13 +193,13 @@ Unit tests use a fake OpenAI client and fake sideband; pages are checked by hand
 | Claim race | Two responders answer the same ring: one wins, the other gets a conflict |
 | Ring timeout | After 90 seconds the agency shows unanswered and rings stop |
 | Briefing | Summary comes from recorded facts; unknowns answered with "I don't have that information" |
-| Escalation | Fire rings only after police asks and the agent confirms; "requested by" recorded and shown |
-| Fire declines or gives another arrival time | Dashboard and callers reflect what was actually said |
+| Escalation | The rescue center rings only after police asks and the agent confirms; "requested by" recorded and shown |
+| The rescue center declines or gives another arrival time | Dashboard and callers reflect what was actually said |
 | Caller injection | A caller cannot trigger dispatch of another agency or a decision |
 | Dashboard reload | Late dashboard shows the current state and transcripts |
 | End to end | Stages 1–5 complete with no manual status changes |
 
-Metrics to instrument if time allows, never to invent: time from first report to police ring, ring to answer, escalation to fire acceptance.
+Metrics to instrument if time allows, never to invent: time from first report to police ring, ring to answer, escalation to rescue center acceptance.
 
 ## 11. Order of work
 

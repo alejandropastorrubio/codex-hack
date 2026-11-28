@@ -7,7 +7,7 @@
 <title>Responder duty phone · FloodLink</title>
 <style>
   /*
-   * Responder duty phone. One page, three looks: /police, /fire, /ambulance lock the agency
+   * Responder duty phone. One page, two looks: /police and /rescue lock the agency
    * and its theme; /officer lets the responder choose. Always dark, like a phone's call UI.
    * Emblems load from /web/img/<agency>.png when present, otherwise a drawn fallback.
    */
@@ -19,8 +19,7 @@
     --bg-1: #222b3a; --bg-2: #0a0c10; --accent: #4f86f7; --on-accent: #fff; --ring: #93c5fd;
   }
   body[data-agency="police"] { --bg-1: #3d121b; --bg-2: #060608; --accent: #a8203a; --on-accent: #fff; --ring: #ffffff; }
-  body[data-agency="fire"] { --bg-1: #571606; --bg-2: #100503; --accent: #ffd000; --on-accent: #1d1600; --ring: #ffd000; }
-  body[data-agency="ambulance"] { --bg-1: #064a44; --bg-2: #031311; --accent: #2dd4bf; --on-accent: #022421; --ring: #5eead4; }
+  body[data-agency="rescue"] { --bg-1: #571606; --bg-2: #100503; --accent: #ffd000; --on-accent: #1d1600; --ring: #ffd000; }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -105,8 +104,7 @@
   .lightbar i { flex: 1; height: 6px; border-radius: 4px; background: var(--accent); }
   body[data-agency="police"] .lightbar i:first-child { background: #ef2b3c; }
   body[data-agency="police"] .lightbar i:last-child { background: #2f6bff; }
-  body[data-agency="fire"] .lightbar i { background: repeating-linear-gradient(-45deg, #ffd000 0 10px, #151515 10px 20px); }
-  body[data-agency="ambulance"] .lightbar i:last-child { background: #fff; }
+  body[data-agency="rescue"] .lightbar i { background: repeating-linear-gradient(-45deg, #ffd000 0 10px, #151515 10px 20px); }
   .incoming { text-align: center; padding: 14px 0 12px; }
   .incoming-title { font-size: 1.55rem; font-weight: 700; margin-top: 12px; line-height: 1.2; }
   .incoming-from { color: var(--muted); margin-top: 4px; }
@@ -196,8 +194,7 @@
         <legend>Agency</legend>
         <div class="agencies">
           <label class="agency-opt"><input type="radio" name="agency" value="police"><span class="emblem-slot" data-emblem="police" data-size="sm"></span><span class="name">Police</span><span class="num">191</span></label>
-          <label class="agency-opt"><input type="radio" name="agency" value="ambulance"><span class="emblem-slot" data-emblem="ambulance" data-size="sm"></span><span class="name">Ambulance</span><span class="num">1669</span></label>
-          <label class="agency-opt"><input type="radio" name="agency" value="fire"><span class="emblem-slot" data-emblem="fire" data-size="sm"></span><span class="name">Fire &amp; rescue</span><span class="num">199</span></label>
+          <label class="agency-opt"><input type="radio" name="agency" value="rescue"><span class="emblem-slot" data-emblem="rescue" data-size="sm"></span><span class="name">Rescue center</span><span class="num">199</span></label>
         </div>
       </fieldset>
       <button type="submit" class="primary" id="go">Go on duty</button>
@@ -262,24 +259,20 @@
 const AGENCIES = {
   police: { label: "Police", number: "191", phone: "Police duty phone",
     idle: "Your phone rings here when police are dispatched to an incident." },
-  ambulance: { label: "Ambulance", number: "1669", phone: "Ambulance duty phone",
-    idle: "Your phone rings here when an ambulance is dispatched or another responder asks for one." },
-  fire: { label: "Fire & rescue", number: "199", phone: "Fire & rescue duty phone",
-    idle: "Your phone rings here when fire and rescue is dispatched or another responder asks for you." },
+  rescue: { label: "Rescue center", number: "199", phone: "Rescue center duty phone",
+    idle: "Your phone rings here when the rescue center is dispatched or another responder asks for you." },
 };
 const TYPES = { flood: "Flood", fire: "Fire", medical: "Medical", crime: "Crime", traffic: "Traffic", other: "Other" };
 const RING_CYCLE_MS = 2600;
 const STOPPED_LINGER_MS = 6000;
-const EMBLEM_FILES = { police: "/web/img/police.png", fire: "/web/img/fire.png", ambulance: "/web/img/ambulance.png" };
+const EMBLEM_FILES = { police: "/web/img/police.png", rescue: "/web/img/rescue.png" };
 const emblemSrc = {}; // agency -> image URL, once that image has loaded
 
 const PHONE_PATH = "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z";
 const HEADSET_PATH = "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h4v1h-7v2h6c1.66 0 3-1.34 3-3V10c0-4.97-4.03-9-9-9z";
-const FLAME_PATH = "M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z";
 const FALLBACK_EMBLEMS = {
   police: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff"/><circle cx="32" cy="32" r="27.5" fill="#15151b"/><circle cx="32" cy="32" r="23.5" fill="none" stroke="#a8203a" stroke-width="2.5"/><path d="M32 14l14.5 5.4v10c0 9.2-6 17.3-14.5 20.2-8.5-2.9-14.5-11-14.5-20.2v-10z" fill="#fff"/><path d="M32 22.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="#a8203a"/></svg>`,
-  fire: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3l26 7v18c0 16.5-11 28.7-26 33C17 56.7 6 44.5 6 28V10z" fill="#ffd000" stroke="#1f7a37" stroke-width="3" stroke-linejoin="round"/><g transform="translate(12.8 12) scale(1.6)"><path d="${FLAME_PATH}" fill="#d7261e"/></g></svg>`,
-  ambulance: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#0f766e"/><circle cx="32" cy="32" r="27" fill="none" stroke="#5eead4" stroke-width="2"/><polyline points="12,34 22,34 27,21 35,45 40,30 44,34 52,34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  rescue: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3l26 7v18c0 16.5-11 28.7-26 33C17 56.7 6 44.5 6 28V10z" fill="#ffd000" stroke="#1f7a37" stroke-width="3" stroke-linejoin="round"/><circle cx="32" cy="30" r="12" fill="none" stroke="#fff" stroke-width="7"/><circle cx="32" cy="30" r="12" fill="none" stroke="#e8412c" stroke-width="7" stroke-dasharray="9.42 9.42"/></svg>`,
   dispatch: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#2a3446"/><g transform="translate(14 14) scale(1.5)"><path d="${HEADSET_PATH}" fill="#fff"/></g></svg>`,
 };
 
@@ -300,7 +293,7 @@ function emblemHtml(agency, size = "", ring = false) {
   return `<span class="emblem ${size}${src ? " photo" : ""}${ring ? " ring" : ""}" data-agency="${key}">${inner}</span>`;
 }
 
-// Police reads the scene first. Fire and ambulance usually come in on a request,
+// Police reads the scene first. The rescue center usually comes in on a request,
 // so who asked and who is hurt or trapped go to the top.
 function incidentHtml(incident, agency) {
   const a = assignmentFor(incident, agency);
@@ -354,8 +347,8 @@ if (typeof document !== "undefined") boot();
 async function boot() {
   const { startCall, createTranscript } = await import("/web/voice.js");
   const STORE_KEY = "bkk-dispatch-responder";
-  // /police, /fire and /ambulance lock the agency; /officer lets the responder choose.
-  const PATH_AGENCY = { "/police": "police", "/fire": "fire", "/ambulance": "ambulance" }[location.pathname.replace(/\/+$/, "")] || null;
+  // /police and /rescue lock the agency; /officer lets the responder choose.
+  const PATH_AGENCY = { "/police": "police", "/rescue": "rescue" }[location.pathname.replace(/\/+$/, "")] || null;
   const $ = (id) => document.getElementById(id);
   const ui = {
     screens: { form: $("screen-form"), duty: $("screen-duty"), call: $("screen-call") },
@@ -468,20 +461,6 @@ async function boot() {
     } catch (err) { console.warn("audio", err); }
   }
 
-  function tone(freq, start, dur) {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = "triangle";
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.9, start + 0.02);
-    gain.gain.setValueAtTime(0.9, start + dur - 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    osc.connect(gain).connect(ringMaster);
-    osc.start(start);
-    osc.stop(start + dur + 0.05);
-  }
-
   // Classic telephone ring: two partials trilled at 20 Hz, for `dur` seconds.
   function trill(start, dur) {
     const env = audioCtx.createGain();
@@ -527,24 +506,22 @@ async function boot() {
     }
   }
 
-  // Each agency has its own ringtone, so the police and fire phones are told apart on stage.
+  // Each agency has its own ringtone, so the police and rescue phones are told apart on stage.
   const RINGS = {
     // Police: classic telephone "ring-ring".
     police(t) { trill(t, 0.4); trill(t + 0.6, 0.4); },
-    // Fire and rescue: a short melodic ringtone, played twice.
-    fire(t) {
+    // Rescue center: a short melodic ringtone, played twice.
+    rescue(t) {
       const notes = [659, 784, 988, 1319, 988, 784];
       for (const pass of [0, 1.05]) notes.forEach((f, i) => chime(f, t + pass + i * 0.14));
     },
-    // Ambulance (and fallback): electronic two-tone ring.
-    ambulance(t) { [960, 770, 960, 770].forEach((f, i) => tone(f, t + i * 0.38, 0.34)); },
   };
 
   function ringCycle() {
     if (audioCtx && ringMaster) {
       if (audioCtx.state === "suspended") audioCtx.resume();
       const t = audioCtx.currentTime + 0.05;
-      (RINGS[me && me.agency] || RINGS.ambulance)(t);
+      (RINGS[me && me.agency] || RINGS.police)(t);
     }
     try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch {}
   }
