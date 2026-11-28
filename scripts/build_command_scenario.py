@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "web" / "command"
 CLIPS = OUT / "clips"
 RATE = 16_000
-GAP_S = 0.32
+GAP_S = 0.2  # short turns: an emergency call does not pause politely
 PEAKS = 72
 AGENT_VOICE = "Samantha"
 
@@ -37,16 +37,29 @@ AGENT_VOICE = "Samantha"
 OPENAI_KEY = os.environ.get("OPENAI_API_KEY", "").split()[0] if os.environ.get("OPENAI_API_KEY") else ""
 TTS_MODEL = "gpt-4o-mini-tts"
 TTS_CACHE = Path(__file__).resolve().parents[1] / "_local" / "tts-cache"
-AGENT_TTS = ("sage", "A calm, warm and efficient Bangkok emergency dispatcher speaking English with a light Thai accent. "
-             "Clear and reassuring, natural pace, sounds like a real person on a phone line.")
+AGENT_TTS = ("sage", "A Bangkok emergency dispatcher on a busy flood night, speaking English with a light Thai accent. "
+             "Brisk, focused and steady: short questions, quick pace, calm authority, no small talk. A real person on a phone line.")
 FEMALE_TTS = ["shimmer", "coral", "nova", "ballad"]
 MALE_TTS = ["ash", "verse", "echo", "onyx"]
+# Put the voice in the caller's situation: outside in the rain, in rising water, scared, on a mobile phone.
 MOOD = {
-    "critical": "Frightened and urgent, a little breathless, speaking fast, voice tense, as if standing in rising water.",
-    "high": "Worried and stressed, speaking quickly but clearly.",
-    "moderate": "Concerned but calm and matter-of-fact.",
+    "critical": ("You are panicking. Someone is in danger right in front of you and the water keeps rising. Speak very fast and loud, "
+                 "breathless, voice cracking and shaking, words tumbling out, almost shouting over heavy rain, begging for help."),
+    "high": ("You are scared and stressed, standing in floodwater in the rain. Speak fast and urgently, a bit breathless, "
+             "voice tense and raised, rushing through the details."),
+    "moderate": "You are worried and in a hurry, out in the rain. Speak quickly, slightly anxious, to the point.",
 }
-CALLER_STYLE = "A Thai person in Bangkok calling an emergency line on a mobile phone, speaking English with a Thai accent. {mood} Natural and human, with small hesitations; never robotic."
+CALLER_STYLE = ("A Thai person in Bangkok calling the emergency line on a mobile phone during a flood, speaking English with a Thai accent. "
+                "{mood} Real emotion, natural breaths and hesitations; never calm, never robotic, never like a narrator.")
+# Played a little faster than spoken (pitch kept) and through a phone line, with rain behind the caller.
+TEMPO = {"critical": 1.35, "high": 1.3, "moderate": 1.2}
+AGENT_TEMPO = 1.12
+# Speech engines leave dead air at both ends and in long pauses; people in trouble do not.
+TRIM = ("silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.05,"
+        "areverse,silenceremove=start_periods=1:start_threshold=-42dB:start_silence=0.08,areverse,"
+        "silenceremove=stop_periods=-1:stop_threshold=-42dB:stop_duration=0.3")
+LINE = "highpass=f=260,lowpass=f=3500,acompressor=threshold=0.1:ratio=3:attack=5:release=80"
+RAIN = {"critical": 0.06, "high": 0.045, "moderate": 0.03}
 
 
 def tts_file(text: str, voice: str, instructions: str) -> Path:
@@ -189,7 +202,7 @@ CALLS = [
          facts=dict(water="Knee-high, ~50 cm", rising="Yes", people="Unknown", trapped="None reported", injuries="None reported", hazards="Power line down in the water"),
          summary="Power line down into floodwater on Ramkhamhaeng Soi 24; residents told to stay inside.",
          lines=[("agent", "FloodLink emergency line. What is happening?"),
-                ("caller", "On Ramkhamhaeng Soi 24 a power line fell into the water."),
+                ("caller", "Hello! On Ramkhamhaeng Soi 24 a power line just fell into the water!"),
                 ("agent", "Is anyone near it?"),
                 ("caller", "People are standing on the bridge watching. I told them to go inside.")]),
     dict(place="soi24", at=-33, sev="high", tags=["Rising fast"], incident="INC-03",
@@ -300,15 +313,15 @@ CALLS = [
          facts=dict(water="Knee-high", rising="Not reported", people="Nobody in danger reported", trapped="None reported", injuries="None, caller says nobody is hurt", hazards="Cars stalling"),
          summary="Asok junction flooded knee-high; cars stalling; nobody hurt.",
          lines=[("agent", "Bangkok emergency line, what is your emergency?"),
-                ("caller", "The road at Asok junction is flooded. The water is knee-high and cars are stalling."),
+                ("caller", "Hello? Hello, yes, the road at Asok junction is flooded! The water is knee-high and cars are stalling everywhere."),
                 ("agent", "Where exactly is this? A road, soi, junction or BTS station is fine."),
-                ("caller", "Asok junction, where Sukhumvit Road crosses Asok Montri, by the BTS."),
+                ("caller", "Asok junction! Where Sukhumvit Road crosses Asok Montri, right by the BTS."),
                 ("agent", "Is anyone hurt, trapped or in danger?"),
-                ("caller", "No, nobody's hurt."),
+                ("caller", "No, no, nobody's hurt. But it's getting worse, fast."),
                 ("agent", "A flood at Asok junction. Police (191) is being alerted. Please stay on the line.",
                  {"say": "A flood at Asok junction. Police, one nine one, is being alerted. Please stay on the line."}),
                 ("agent", "Can I have your name?"),
-                ("caller", "Somsri."),
+                ("caller", "Somsri. It's Somsri."),
                 ("agent", "Update: the rescue center accepted. Niran is on the way and will arrive in about 5 minutes.", {"hold": 40.0})]),
     dict(place="minburi", at="+14", sev="moderate", tags=[], incident="INC-22",
          facts=dict(water="Shin-high", rising="Unknown", people="Unknown", trapped="None reported", injuries="None reported", hazards="None reported"),
@@ -320,28 +333,28 @@ CALLS = [
          facts=dict(water="Rising really fast", rising="Yes, fast", people="1 elderly woman", trapped="Yes, stuck in her car", injuries="Unknown", hazards="Rising water"),
          summary="Water rising fast at Asok junction; an elderly woman is stuck in her car. Rescue center already on the way.",
          lines=[("agent", "Bangkok emergency line, what is your emergency?"),
-                ("caller", "The water is rising really fast at Asok junction, and an elderly woman is stuck in her car."),
+                ("caller", "Please, please help! The water is rising really fast at Asok junction, and an elderly woman is stuck in her car, she can't get out!"),
                 ("agent", "Are you calling about the flood at Asok junction that was already reported?"),
-                ("caller", "Yes, that's the one."),
+                ("caller", "Yes, yes, that's the one! Please hurry!"),
                 ("agent", "Niran from the rescue center is already on the way and should arrive in about 4 minutes. Your details were added to the incident. Please stay on the line."),
                 ("agent", "Can I have your name?"),
-                ("caller", "Malee.")]),
+                ("caller", "Malee. Please, she's so scared.")]),
     # Simulated data mode: more calls reach the desk after the demo incident, so the full app can be shown.
     dict(place="nana", at="+0", sev="high", tags=["Knee-high"], incident="INC-2", key="extra-1", focus=True,
          facts=dict(water="Knee-high in a hotel lobby", rising="Unknown", people="Guests upstairs", trapped="None reported", injuries="None reported", hazards="Power still on in the lobby"),
          summary="Hotel lobby on Sukhumvit Soi 4 flooding knee-high; guests upstairs; power still on in the lobby.",
          lines=[("agent", "Bangkok emergency line, what is your emergency?"),
-                ("caller", "I'm at a hotel on Sukhumvit Soi 4, near Nana. Water is coming into the lobby, it's knee-high."),
+                ("caller", "Hello? I'm at a hotel on Sukhumvit Soi 4, near Nana. Water is pouring into the lobby, it's already knee-high!"),
                 ("agent", "Is anyone hurt, trapped or in danger?"),
-                ("caller", "No, the guests are upstairs. But the power is still on in the lobby."),
+                ("caller", "No, the guests are upstairs, but the power is still on down here, I'm scared someone gets a shock!"),
                 ("agent", "A flood at Sukhumvit Soi 4, near Nana. Police (191) is being alerted. Please stay on the line.", {"say": "A flood at Sukhumvit Soi 4, near Nana. Police, one nine one, is being alerted. Please stay on the line."})]),
     dict(place="ratchada", at="+0", sev="high", tags=["Vehicles"], incident="INC-3", key="extra-2", focus=True,
          facts=dict(water="Up to the bus steps", rising="Yes", people="Bus passengers", trapped="None reported", injuries="None reported", hazards="Bus stalled in the junction"),
          summary="City bus stalled in floodwater at Ratchada and Lat Phrao; passengers still aboard; nobody hurt.",
          lines=[("agent", "Bangkok emergency line, what is your emergency?"),
-                ("caller", "A city bus is stuck in the water at Ratchada and Lat Phrao. People are still on the bus."),
+                ("caller", "A city bus is stuck in the water at Ratchada and Lat Phrao! There are still people on the bus!"),
                 ("agent", "Is anyone hurt, trapped or in danger?"),
-                ("caller", "Nobody is hurt. The driver told everyone to wait inside."),
+                ("caller", "Nobody is hurt, but the water keeps coming up. The driver told everyone to wait inside."),
                 ("agent", "A flood at the Ratchada and Lat Phrao junction. Police (191) is being alerted. Please stay on the line.", {"say": "A flood at the Ratchada and Lat Phrao junction. Police, one nine one, is being alerted. Please stay on the line."})]),
     dict(place="ramk", at="+0", sev="high", tags=["Electrical hazard"], incident="INC-4", key="extra-3", focus=True,
          facts=dict(water="Knee-high", rising="Unknown", people="Children nearby", trapped="None reported", injuries="None reported", hazards="Power line down in the water"),
@@ -349,7 +362,7 @@ CALLS = [
          lines=[("agent", "Bangkok emergency line, what is your emergency?"),
                 ("caller", "On Ramkhamhaeng Soi 24 a power line fell into the water."),
                 ("agent", "Is anyone hurt, trapped or in danger?"),
-                ("caller", "Nobody is hurt yet, but kids are playing near the water."),
+                ("caller", "Nobody is hurt yet, but kids are playing right next to the water, please hurry!"),
                 ("agent", "A flood at Ramkhamhaeng Soi 24. Police (191) is being alerted. Please stay on the line.", {"say": "A flood at Ramkhamhaeng Soi 24. Police, one nine one, is being alerted. Please stay on the line."})]),
     dict(place="onnut", at="+0", sev="moderate", tags=[], incident="INC-5", key="extra-4", focus=True,
          facts=dict(water="Ankle-deep", rising="No", people="Commuters waiting", trapped="None reported", injuries="None reported", hazards="None reported"),
@@ -489,7 +502,7 @@ def demo_updates(call_one: dict) -> list[dict]:
     Police rings after "No, nobody's hurt."; the rescue center accepts 2 s before caller one, still on
     the line, hears the update."""
     lines = call_one["transcript"]
-    rung = call_one["at"] + next(l for l in lines if l["text"].startswith("No, nobody"))["show"] + 0.5
+    rung = call_one["at"] + next(l for l in lines if "nobody's hurt" in l["text"])["show"] + 0.5
     accepted = call_one["at"] + lines[-1]["show"] - 2
     at = lambda base, dt: round(base + dt, 1)
     inc = "INC-1"
@@ -509,9 +522,9 @@ def run(*args: str) -> None:
     subprocess.run(args, check=True, capture_output=True)
 
 
-def pcm(path: Path) -> array.array:
+def pcm(path: Path, fx: str | None = None) -> array.array:
     raw = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(path), "-f", "s16le", "-ac", "1", "-ar", str(RATE), "-"],
+        ["ffmpeg", "-v", "error", "-i", str(path), *(["-af", fx] if fx else []), "-f", "s16le", "-ac", "1", "-ar", str(RATE), "-"],
         check=True, capture_output=True,
     ).stdout
     samples = array.array("h")
@@ -519,7 +532,7 @@ def pcm(path: Path) -> array.array:
     return samples
 
 
-def synthesize(lines, caller_voice: str, work: Path, stem: str, tts: tuple[str, str] | None = None):
+def synthesize(lines, caller_voice: str, work: Path, stem: str, tts: tuple[str, str, str] | None = None):
     """Speak each line into one clip. t0/t1 are clip times; show is when the line is complete on the
     live call (clip time plus any hold the caller spent waiting on the line)."""
     audio = array.array("h")
@@ -531,8 +544,10 @@ def synthesize(lines, caller_voice: str, work: Path, stem: str, tts: tuple[str, 
         held += opts.get("hold", 0.0)
         spoken = opts.get("say", text)
         if tts and OPENAI_KEY:
-            voice, style = AGENT_TTS if role == "agent" else tts
-            samples = pcm(tts_file(spoken, voice, style))
+            caller_voice_tts, caller_style, sev = tts
+            voice, style = AGENT_TTS if role == "agent" else (caller_voice_tts, caller_style)
+            tempo = AGENT_TEMPO if role == "agent" else TEMPO.get(sev, 1.1)
+            samples = pcm(tts_file(spoken, voice, style), f"{TRIM},atempo={tempo},{LINE}")
         else:
             voice = AGENT_VOICE if role == "agent" else caller_voice
             rate = "185" if role == "agent" else "172"
@@ -557,9 +572,17 @@ def peaks(samples: array.array, count: int = PEAKS):
     return [round(v / top, 3) for v in values]
 
 
-def encode(samples: array.array, work: Path, target: Path) -> None:
+def encode(samples: array.array, work: Path, target: Path, rain: float = 0.0) -> None:
     raw = work / (target.stem + ".pcm")
     raw.write_bytes(samples.tobytes())
+    if rain:
+        # Rain on the caller's end of the line: band-limited pink noise under the whole call (timings unchanged).
+        mix = (f"[0:a]dynaudnorm=f=150:g=11:p=0.9[voice];"
+               f"anoisesrc=color=pink:amplitude={rain}:sample_rate={RATE},highpass=f=500,lowpass=f=3400[rain];"
+               "[voice][rain]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95")
+        run("ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", str(raw), "-filter_complex", mix,
+            "-c:a", "aac", "-b:a", "48k", "-movflags", "+faststart", str(target))
+        return
     run("ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", str(raw),
         "-c:a", "aac", "-b:a", "40k", "-movflags", "+faststart", str(target))
 
@@ -587,13 +610,13 @@ def main() -> int:
             female = index < 2 or index % 2 == 1
             pool = FEMALE_TTS if female else MALE_TTS
             style = CALLER_STYLE.format(mood=MOOD.get(spec["sev"], MOOD["moderate"]))
-            plan.append((person, (pool[number % len(pool)], style)))
+            plan.append((person, (pool[number % len(pool)], style, spec["sev"])))
         if OPENAI_KEY:
             jobs = []
             for spec, (_, caller_tts) in zip(CALLS, plan):
                 for role, text, *rest in spec["lines"]:
                     spoken = (rest[0] if rest else {}).get("say", text)
-                    voice, style = AGENT_TTS if role == "agent" else caller_tts
+                    voice, style = AGENT_TTS if role == "agent" else caller_tts[:2]
                     jobs.append((spoken, voice, style))
             with ThreadPoolExecutor(max_workers=8) as pool:
                 list(pool.map(lambda job: tts_file(*job), jobs))
@@ -607,7 +630,7 @@ def main() -> int:
             jitter = 0.0 if precision == "landmark" or spec.get("focus") else 0.0016
             audio, timed = synthesize(spec["lines"], voice, work, call_id, caller_tts)
             clip = CLIPS / f"{call_id}.m4a"
-            encode(audio, work, clip)
+            encode(audio, work, clip, RAIN.get(spec["sev"], 0.025) if OPENAI_KEY else 0.0)
             at = spec["at"]
             live = isinstance(at, str)
             duration = round(len(audio) / RATE, 2)
