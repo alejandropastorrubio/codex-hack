@@ -244,10 +244,13 @@ const fleet = (() => {
     t.spot = 0;
   }
   // A ring sits above its vehicle unless that covers a station's beacon or another ring; then below, left or right.
-  const RING_SPOTS = [[0, -60], [0, 60], [-62, 0], [62, 0]];
+  // A vehicle that has just left sits on its station's beacon, where every close spot is covered (two cars from one
+  // station even share the spot), so the ring steps further out; if nothing is clear, it takes the least covered spot.
+  const RING_SPOTS = [[0, -60], [0, 60], [-62, 0], [62, 0], [0, -112], [-114, 0], [114, 0], [0, 140]];
   function placeRings() {
-    const taken = [...document.querySelectorAll(".beacon-disc, .beacon-tag")].map((el) => el.getBoundingClientRect());
-    const hits = (r) => taken.some((o) => r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top);
+    // The floating panels count too: a ring under the calls list or the strip cannot be read.
+    const taken = [...document.querySelectorAll(".beacon-disc, .beacon-tag, .float, .map-tools")].map((el) => el.getBoundingClientRect());
+    const covered = (r) => taken.reduce((sum, o) => sum + Math.max(0, Math.min(r.right, o.right) - Math.max(r.left, o.left)) * Math.max(0, Math.min(r.bottom, o.bottom) - Math.max(r.top, o.top)), 0);
     for (const t of activeTrips()) {
       if (!t.ringMarker) continue;
       const at0 = map.project(at(t.p, t.unit.pos).lngLat);
@@ -257,8 +260,9 @@ const fleet = (() => {
         const x = box.left + at0.x + dx - size / 2, y = box.top + at0.y + dy - size / 2;
         return {left: x, right: x + size, top: y, bottom: y + size};
       };
-      const spot = RING_SPOTS.findIndex((s) => !hits(rect(s)));
-      const pick = spot < 0 ? 0 : spot;
+      const cover = RING_SPOTS.map((s) => covered(rect(s)));
+      const free = cover.indexOf(0);
+      const pick = free >= 0 ? free : cover.indexOf(Math.min(...cover));
       if (pick !== t.spot) { t.spot = pick; t.ringMarker.setOffset(RING_SPOTS[pick]); }
       taken.push(rect(RING_SPOTS[pick]));
     }
@@ -307,7 +311,9 @@ const fleet = (() => {
     const key = who && `${kind}:${who}`;
     if (key && homes.has(key)) return homes.get(key);
     const s = nearest(stationsOf(kind), point)?.s;
-    if (key && s) homes.set(key, s);
+    // Only a line someone answered tells where they are: a ringing line names the first officer on duty as a guess,
+    // and another officer may pick it up, so the guess must not pin that first officer to this station.
+    if (a.name && s) homes.set(key, s);
     return s;
   }
 
@@ -338,7 +344,10 @@ const fleet = (() => {
         const kind = kindOf(a.agency);
         const key = `${d.id}:${a.agency}`;
         if (!stationsOf(kind).length || (a.status === "no_unit" && kind === "police")) continue;
-        const point = pointAt(d, a.status === "accepted" ? acceptedAtOf(a) : Infinity);
+        const trip = trips.get(key);
+        // A vehicle on its way keeps the point it set out for: the live incident has one location for all its callers,
+        // and a later, more exact location must not move the beacon's distance away from the route on the map.
+        const point = (!trip?.superseded && trip?.to) || pointAt(d, a.status === "accepted" ? acceptedAtOf(a) : Infinity);
         const s = stationFor(kind, a, point);
         if (!s) continue;
         if (kind === "fire" && !fireShown && !still) {
@@ -346,7 +355,6 @@ const fleet = (() => {
           for (const f of data.fire_stations) stationMarker("fire", f);
           (data.fire_loops || []).forEach((coords, i) => addUnit("fire", coords, {offset: i * 700}));
         }
-        const trip = trips.get(key);
         const due = trip?.due && !trip.superseded;
         const text = due ? "Estimate reached" : ((kind === "police" ? POLICE_TEXT : FIRE_TEXT)[a.status] || (() => "Alerted"))(a);
         marks.push({b: beacon(kind, s), at: lastAt(a), text, mode: modeOf(a.status), km: fmtKm(meters(point, lngLatOf(s))), kind});
@@ -386,7 +394,7 @@ const fleet = (() => {
     t.ready = drive(t, d, a, kind, s);
   }
   async function drive(t, d, a, kind, s) {
-    const to = pointAt(d, t.acceptedAt);
+    const to = t.to = pointAt(d, t.acceptedAt);
     const who = responderOf(a);
     // The same responder accepting again: the vehicle they already drive goes on from where it is.
     const prior = who ? vehicles.get(`${kind}:${who}`) : null;
@@ -442,7 +450,11 @@ const fleet = (() => {
     const t = activeTrips().sort((x, y) => y.acceptedAt - x.acceptedAt)[0];
     if (!t) return;
     cam.lastFollow = Date.now();
-    frameAround([at(t.p, t.unit.pos).lngLat, t.p.coords.at(-1)], 16.6, {duration: FOLLOW_EVERY + 200, ease: true, pad: 0.0016});
+    const here = at(t.p, t.unit.pos).lngLat;
+    const points = [here, t.p.coords.at(-1)];
+    // Just out of its station, the station's tag and the rings hang below the vehicle: keep them clear of the bottom strip.
+    if (t.unit.pos < 500) points.push([here[0], here[1] - 0.0025]);
+    frameAround(points, 16.6, {duration: FOLLOW_EVERY + 200, ease: true, pad: 0.0016});
   }
   const activeTrips = () => [...trips.values()].filter((t) => t.unit && !t.superseded && !t.due);
 
