@@ -1,4 +1,11 @@
-<h1 align="center">FloodLink</h1>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/img/brand/logo-naga-white.png">
+    <img src="web/img/brand/logo-naga.png" alt="naga" width="260">
+  </picture>
+</p>
+
+<p align="center"><b>naga</b> · นาค, the river guardian of Thai legend</p>
 
 <h3 align="center">From a citizen's voice to a coordinated rescue: flood calls become one incident, police are briefed by voice, and the rescue center is rung when police ask.</h3>
 
@@ -14,7 +21,7 @@
 
 ## Why
 
-In a Bangkok flood, many people call about the same street at once, with overlapping and partial details. Call-takers repeat the same questions, and responders hear the same emergency several times before anyone sends a boat. FloodLink answers every call with an AI call-taker, links the calls into one incident, and briefs each responder by voice from all the callers' words. A second agency joins only when a responder asks for it.
+In a Bangkok flood, many people call about the same street at once, with overlapping and partial details. Call-takers repeat the same questions, and responders hear the same emergency several times before anyone sends a boat. naga answers every call with an AI call-taker, links the calls into one incident, and briefs each responder by voice from all the callers' words. A second agency joins only when a responder asks for it.
 
 It is a **simulation**: teammates play the callers and responders, and no real emergency number is ever called. It works in **English and Thai** (the live demo is in English).
 

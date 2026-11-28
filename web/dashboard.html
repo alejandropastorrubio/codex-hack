@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bangkok emergency dispatch</title>
+<title>naga · Bangkok emergency dispatch</title>
+<link rel="icon" type="image/svg+xml" href="/web/img/brand/mark-naga-small.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/web/img/brand/mark-naga-32.png">
+<link rel="apple-touch-icon" href="/web/img/brand/mark-naga-180.png">
 <style>
   :root {
     color-scheme: dark;
@@ -36,6 +39,9 @@
   /* Header */
   header { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 2rem; padding: .9rem 1.6rem; border-bottom: 1px solid var(--line); background: var(--panel); }
   .title h1 { margin: 0; font-size: 1.55rem; letter-spacing: -.01em; }
+  .title h1.brand { display: flex; align-items: baseline; gap: .7rem; line-height: 1; margin-bottom: .35rem; }
+  .title h1.brand img { height: 2.8rem; width: auto; display: block; transform: translateY(.76rem); }
+  .title h1.brand .th { font-family: "IBM Plex Sans Thai", "Thonburi", sans-serif; font-weight: 700; font-size: 1.15rem; color: var(--muted); }
   .title p { margin: 0; color: var(--muted); font-size: .9rem; }
   .stats { display: flex; gap: 1.6rem; }
   .stat { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
@@ -155,8 +161,8 @@
 <body>
 <header>
   <div class="title">
-    <h1>Bangkok emergency dispatch</h1>
-    <p>AI call-taking and responder dispatch · live operations view</p>
+    <h1 class="brand"><picture><source media="(prefers-color-scheme: light)" srcset="/web/img/brand/logo-naga.svg"><img src="/web/img/brand/logo-naga-white.svg" alt="naga"></picture><span class="th" lang="th">นาค</span></h1>
+    <p>Bangkok emergency dispatch · AI call-taking and responder dispatch · live operations view</p>
   </div>
   <div class="stats" id="stats"></div>
   <div class="timebox">

@@ -1,10 +1,10 @@
-# FloodLink demo script: Asok junction
+# naga demo script: Asok junction
 
 Rehearsal script for the flow in [floodlink-context.md §3](floodlink-context.md) and the code on `main` (`agent.py`, `briefing.py`). **Everything is simulated:** fictional callers and victims, teammates as responders, no real emergency number is ever dialled.
 
 > **Three roles: callers, police (191) and the rescue center (199).** The rescue center handles rescue *and* fire. There is no separate fire or ambulance page.
 >
-> **Language: FloodLink works in Thai and English. The live demo is in English.**
+> **Language: naga works in Thai and English. The live demo is in English.**
 > - **English (live demo, default):** use the pages as they are.
 > - **Thai:** add `?lang=th` to the caller and responder pages, or set `FLOODLINK_LANGUAGE=th`.
 > - **Both:** `?lang=both` follows whichever language the person speaks.

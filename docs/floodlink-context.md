@@ -1,4 +1,4 @@
-# FloodLink — shared product and technical context
+# naga (formerly FloodLink) — shared product and technical context
 
 **Date:** 28 November 2026 | **Status:** Aligned with the team's OpenSpec design on 28 Nov 2026 (`add-browser-voice-intake`, `add-officer-dispatch`). Partly implemented; not operationally validated.
 
@@ -19,18 +19,19 @@ These decisions replace the first draft of this document (TypeScript, Twilio pho
 | Map | The dispatch dashboard (`add-officer-dispatch`) has no map. A separate police command page (`add-police-command-dashboard`, `/web/command/`) shows calls on a MapLibre map of Bangkok with a lettered survey grid, shaded by call count (decision of 28 Nov 2026). | Live MapLibre map at the centre of the dashboard; "no map in this build" |
 | Scenario | Flooding at Asok junction (Sukhumvit Road), two callers, an elderly woman stuck in her car. | Trapped people in a building near Wat Arun |
 | Recording | Police see a short clip of each call on the command page. Demo clips are synthetic voices of fictional callers. Live clips, when added, are the caller's own microphone recorded by the caller page, consenting teammates only (decision of 28 Nov 2026). | Transcripts only; Twilio call recordings |
-| Language | **Thai and English both work.** Every agent has three modes: `en`, `th` and `both` (answers in whichever language the caller or responder speaks). Set `FLOODLINK_LANGUAGE`, or add `?lang=th` to a page for one call. **The live demo runs in English** (`en`, the default) for reliability on stage; Thai is there because FloodLink is for Thailand. Incident fields stay in English so every responder can read every incident; transcripts keep the language spoken. See `add-thai-language-option`. | English only, Thai as future work |
+| Language | **Thai and English both work.** Every agent has three modes: `en`, `th` and `both` (answers in whichever language the caller or responder speaks). Set `FLOODLINK_LANGUAGE`, or add `?lang=th` to a page for one call. **The live demo runs in English** (`en`, the default) for reliability on stage; Thai is there because naga is for Thailand. Incident fields stay in English so every responder can read every incident; transcripts keep the language spoken. See `add-thai-language-option`. | English only, Thai as future work |
+| Name | **naga** (นาค), the river guardian of Thai legend. Logo: lowercase Space Mono with the Thai flag as the full stop, in `web/img/brand/` (decision of 28 Nov 2026). The agents still greet callers with "Bangkok emergency line", and file names, `FLOODLINK_LANGUAGE` and browser storage keys keep the old name. | FloodLink |
 | Real phone numbers | Later work. If added, the preferred path is Twilio Media Streams with the OpenAI Agents SDK (Python example `examples/realtime/twilio`), reusing the same agents and tools. | — |
 
 ## 1. Product thesis
 
-**FloodLink — from a citizen's voice to a coordinated rescue.**
+**naga — from a citizen's voice to a coordinated rescue.**
 
-During a flood, fragmented reports reach authorities with partial, overlapping, contradictory or outdated information. Operators need to extract actionable facts, identify the location, avoid counting the same people twice, assess urgency and pull in the right responders. FloodLink is an AI-assisted intake and coordination layer that connects citizens and responders by voice and shows the whole picture on one live dashboard.
+During a flood, fragmented reports reach authorities with partial, overlapping, contradictory or outdated information. Operators need to extract actionable facts, identify the location, avoid counting the same people twice, assess urgency and pull in the right responders. naga is an AI-assisted intake and coordination layer that connects citizens and responders by voice and shows the whole picture on one live dashboard.
 
 The differentiator is the closed loop across humans, not a phone bot, a chatbot or a transcript on its own:
 
-1. A citizen opens the FloodLink call page and talks to the intake agent, which collects what happened, where, who is hurt or trapped, and a callback number, and turns the call into an incident.
+1. A citizen opens the naga call page and talks to the intake agent, which collects what happened, where, who is hurt or trapped, and a callback number, and turns the call into an incident.
 2. A second citizen reports the same flood. The agent asks whether it is the incident already reported; on yes, the call is added as a second report and the incident's details are updated, without dispatching again.
 3. The first agency's on-duty responder (police for a flood with nobody trapped) gets a ring on the officer page on their phone. A briefing agent tells them, by voice, what both callers reported.
 4. The police responder asks the rescue center for a boat. The agent confirms, the request is recorded, and the rescue center responder's phone rings with a briefing that says who asked and why.
@@ -44,11 +45,11 @@ The differentiator is the closed loop across humans, not a phone bot, a chatbot 
 
 Thailand is a justified setting. The Thai Public Relations Department documented an NHSO flood-assistance hotline for Hat Yai/Songkhla and other flood-affected areas on 27 Nov 2025, with coordination across rescue teams, hospitals and local agencies [R1]. Government reporting also documents evacuation and rescue coordination [R2]. An IFRC field report describes boats, local authorities, police and other agencies involved in flood response [R3]. Thai government guidance describes DDPM's existing flood-assistance hotline and LINE channel and calls for multiagency communication [R4]. GISTDA publishes flood-related geospatial open APIs [R5].
 
-These sources support the *existence of the coordination workflow and the relevance of water rescue*. They do not establish that authorities lack equivalent software or that FloodLink is better than their existing systems. Do not claim adoption, partnership, access to emergency dispatch infrastructure, or a measured reduction in response time. The prototype could complement a command centre; it does not replace emergency services. Police being briefed first is a demo choice, not a claim that police alone command Thai flood response.
+These sources support the *existence of the coordination workflow and the relevance of water rescue*. They do not establish that authorities lack equivalent software or that naga is better than their existing systems. Do not claim adoption, partnership, access to emergency dispatch infrastructure, or a measured reduction in response time. The prototype could complement a command centre; it does not replace emergency services. Police being briefed first is a demo choice, not a claim that police alone command Thai flood response.
 
 Potential ecosystem: local disaster management (DDPM), the municipal command centre (BMA in Bangkok), fire and water rescue, emergency medical responders, trained volunteer rescue organisations, shelters and road authorities. Model them as agencies with capabilities and availability, not numbers to dial. The rescue center with a boat is the best demo escalation because a boat and a flooded road are concrete.
 
-Related approaches: public emergency lines and DDPM's LINE channel [R4]; satellite flood maps from GISTDA [R5] and Copernicus EMS [R6]; Floodboard's public flood dashboard [R7]. FloodLink's proposed contribution is linking citizen testimony to human-requested coordination with closed-loop acknowledgement. This is a positioning hypothesis, not a novelty search.
+Related approaches: public emergency lines and DDPM's LINE channel [R4]; satellite flood maps from GISTDA [R5] and Copernicus EMS [R6]; Floodboard's public flood dashboard [R7]. naga's proposed contribution is linking citizen testimony to human-requested coordination with closed-loop acknowledgement. This is a positioning hypothesis, not a novelty search.
 
 ## 3. Demo story and stage choreography
 
@@ -219,7 +220,7 @@ OpenAI Realtime audio and transcription usage per call minute [R37]; cloudflared
 
 ## 13. Pitch and scope statement
 
-> Satellite data can show where water is. Citizens can tell us where people are. FloodLink connects those reports with the people who can act.
+> Satellite data can show where water is. Citizens can tell us where people are. naga connects those reports with the people who can act.
 >
 > Two citizen calls. One linked incident. One human-requested rescue.
 

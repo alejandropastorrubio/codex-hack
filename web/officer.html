@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Responder duty phone · FloodLink</title>
+<title>Responder duty phone · naga</title>
+<link rel="icon" type="image/svg+xml" href="/web/img/brand/mark-naga-small.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/web/img/brand/mark-naga-32.png">
+<link rel="apple-touch-icon" href="/web/img/brand/mark-naga-180.png">
 <style>
   /*
    * Responder duty phone. One page, two looks: /police and /rescue lock the agency
@@ -239,7 +242,7 @@
   <section id="screen-call" class="screen" hidden>
     <header class="call-head">
       <div class="call-unit" id="call-unit"></div>
-      <div class="call-name">FloodLink Dispatch</div>
+      <div class="call-name">naga Dispatch</div>
       <div class="call-status"><span id="call-state" data-state="connecting">connecting…</span><span id="call-timer"></span></div>
     </header>
     <div id="call-incident" class="incident call-incident"></div>
@@ -329,7 +332,7 @@ function cardHtml(card, agency) {
   if (card.status === "ringing") {
     return `<article class="card ringing" data-id="${esc(inc.id)}">
       <header class="incoming">
-        <div class="incoming-title">FloodLink Dispatch</div>
+        <div class="incoming-title">naga Dispatch</div>
         <div class="incoming-from">${esc(incomingTitle(inc, agency))}</div>
         ${emblemHtml(agency, "lg")}
       </header>
@@ -413,7 +416,7 @@ async function boot() {
     ui.formSub.textContent = info ? `Bangkok emergency dispatch · ${info.number}` : "Bangkok emergency dispatch";
     ui.standbyUnit.textContent = unitLabel(agency);
     ui.idleText.textContent = info ? info.idle : "Your phone rings here when your agency is dispatched.";
-    baseTitle = info ? `${info.phone} · FloodLink` : "Responder duty phone · FloodLink";
+    baseTitle = info ? `${info.phone} · naga` : "Responder duty phone · naga";
     if (!ringTimer) document.title = baseTitle;
     if (!me && !nameEdited) ui.name.value = savedNames[agency] || PRESET_NAMES[agency] || "";
     refreshEmblems();

@@ -9,9 +9,9 @@ TSIN x OpenAI Codex Hackathon, 28 Nov 2026, track **Smart Cities and Global Conn
 - Use of Codex is 20% of the score. After any notable Codex-driven task, add a line to [docs/codex-usage.md](docs/codex-usage.md).
 - Users, data and examples are Thai. One working demo flow beats breadth.
 
-## Product: FloodLink
+## Product: naga (formerly FloodLink)
 
-We are building **FloodLink**: during a flood, citizens report by voice from a web page and the AI agent turns their calls into one linked incident. The on-duty police officer's phone rings on an officer web page with a voice briefing. When the officer asks for it, the agent rings the rescue center, which accepts with an arrival time. A live dashboard shows every step. Team of 4 humans, several agents.
+We are building **naga** (นาค, formerly FloodLink): during a flood, citizens report by voice from a web page and the AI agent turns their calls into one linked incident. The on-duty police officer's phone rings on an officer web page with a voice briefing. When the officer asks for it, the agent rings the rescue center, which accepts with an arrival time. A live dashboard shows every step. Team of 4 humans, several agents.
 
 Read [docs/floodlink-context.md](docs/floodlink-context.md) before proposing or building anything: decisions, product thesis, demo script (stages 0–5), architecture, data model, safety rules and non-goals. Build-level design lives in the OpenSpec changes (`add-browser-voice-intake`, `add-officer-dispatch`).
 

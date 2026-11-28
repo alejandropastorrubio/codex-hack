@@ -14,11 +14,11 @@ web
 
 ## Product Purpose
 
-FloodLink turns citizens' voice calls during a flood into linked incidents, rings the on-duty responder with a voice briefing, and records human-requested escalation to a second agency. The command dashboard shows every call, where calls concentrate, and every step agencies take. Success in the demo: two live calls, one linked incident, one police briefing, one human-requested escalation to fire and rescue, one acceptance with an arrival time, all visible live.
+naga turns citizens' voice calls during a flood into linked incidents, rings the on-duty responder with a voice briefing, and records human-requested escalation to a second agency. The command dashboard shows every call, where calls concentrate, and every step agencies take. Success in the demo: two live calls, one linked incident, one police briefing, one human-requested escalation to fire and rescue, one acceptance with an arrival time, all visible live.
 
 ## Positioning
 
-Satellite maps show where water is; FloodLink shows where people are and what they said, then connects them with the people who can act. The differentiator is the closed loop across humans, not a phone bot or a transcript on its own.
+Satellite maps show where water is; naga shows where people are and what they said, then connects them with the people who can act. The differentiator is the closed loop across humans, not a phone bot or a transcript on its own.
 
 ## Operating Context
 
@@ -38,7 +38,7 @@ Satellite maps show where water is; FloodLink shows where people are and what th
 
 ## Brand Commitments
 
-- Name: FloodLink. The team removed the "Simulation" label from the pages (28 Nov 2026); the command page shows it only while replaying simulated data, and the pitch says the whole demo is a simulation.
+- Name: naga (นาค), renamed from FloodLink on 28 Nov 2026. Logo and icons in `web/img/brand/`. The team removed the "Simulation" label from the pages (28 Nov 2026); the command page shows it only while replaying simulated data, and the pitch says the whole demo is a simulation.
 - References the user likes: GISTDA Disaster Platform flood map (full-bleed map, floating panels, ranked bar charts) and FireScope 3D (map plus timeline plus key events plus evidence panel, provenance chips on every metric).
 
 ## Evidence on Hand
