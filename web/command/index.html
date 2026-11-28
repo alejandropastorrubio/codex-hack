@@ -22,6 +22,7 @@
   <script defer src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
   <script defer src="command.js"></script>
   <script defer src="fleet.js"></script>
+  <script defer src="flood.js"></script>
 </head>
 <body>
   <svg width="0" height="0" class="sr-only" aria-hidden="true">
@@ -109,7 +110,9 @@
       <span><i class="dot dot-critical"></i>Critical call</span>
       <span><i class="dot dot-moderate"></i>Other call</span>
       <span><i class="swatch-flood"></i>Flooding reported</span>
+      <span><i class="swatch-sat"></i>Satellite flood, 27 Sep</span>
     </div>
+    <p class="flood-source" id="flood-source" hidden></p>
   </footer>
 
   <audio id="player" preload="none"></audio>

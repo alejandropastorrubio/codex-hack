@@ -11,6 +11,7 @@
 - [x] 1.7 Live by default: the page connects to `/api/events` and plays no simulated call; "Demo replay" (`?mode=replay`) runs the simulation and "Go live" returns. Offline state retries every 4 s. `/command` on the server redirects to the page. Tested against the real server (empty snapshot), the fake event server and a static server.
 - [x] 1.8 Restart in Live demo starts a new run: `POST /api/reset` clears incidents, calls and ring timers on the server (numbering restarts at INC-1), dashboards get an empty snapshot and ringing officer pages stop ("Cleared for a new run"). The button asks for confirmation. Covered by `tests/test_server.py::test_reset_clears_incidents`.
 - [x] 1.9 Reset also hangs up calls still open (OpenAI `realtime.calls.hangup`), so no agent keeps the old run in its context; the next intake session lists no open incidents. Covered by `tests/test_server.py::test_reset_hangs_up_open_calls_so_the_next_call_starts_fresh`.
+- [x] 1.10 Real satellite flood extent on the map (`flood.js`, `flood-extent.json`, rebuilt by `scripts/build_flood_extent.py`): EOS-RS Flood Proxy Map of Bangkok from Copernicus Sentinel-1 radar of 27 Sep 2026 (HDX `eos-rs-thailand-flood-bangkok-sep-2026`, CC BY 4.0), aggregated to 60 m. Drawn under the grid, calls and pins in both data modes and both themes, with a legend entry and a caption that names the source and date and says "past event, not live". A place without blue is "not detected", never "dry". Checked at 1440 × 900, city and street zoom.
 
 ## 2. Server hooks (after `add-officer-dispatch` is applied)
 
