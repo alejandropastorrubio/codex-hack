@@ -1,7 +1,11 @@
 schema: spec-driven
 
 context: |
-  Hackathon project (Codex hackathon). Speed over completeness: ship the smallest working slice, then iterate.
+  TSIN x OpenAI Codex Hackathon, London, 28 Nov 2026. Track: Smart Cities and Global Connectivity (Thailand).
+  Sub-challenges: Market Entry and Business Connectivity, or Smart Urban Services. Full context: docs/hackathon.md.
+  Users, data and examples must be Thai. Code freeze 17:30 the same day: ship one end-to-end demo flow, then iterate.
+  Judged equally on impact, innovation, use of Codex, technical implementation and pitch.
+  Every proposal must name the Thai users it serves and how the change shows up in the 3-minute demo.
   Stack: Python 3.12 managed with uv, src layout (package src/codex_hack), front end in web/.
   Several agents (Codex, Claude Code) work in this repo at once. Keep each change narrow and touching as few files as possible.
   Secrets live only in .env (never committed). Use .env.example for new keys.

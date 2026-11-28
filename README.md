@@ -2,6 +2,8 @@
 
 <h3 align="center">One-line pitch goes here.</h3>
 
+<p align="center">TSIN × OpenAI Codex Hackathon · London, 28 Nov 2026 · Track: Smart Cities and Global Connectivity · <a href="docs/hackathon.md">Context</a></p>
+
 <p align="center">
   <a href="demo/">▶ Demo</a> ·
   <a href="#quick-start">Run it</a> ·
@@ -19,6 +21,8 @@ TBD.
 TBD.
 
 ## Built on Codex
+
+How we used Codex during the build: [docs/codex-usage.md](docs/codex-usage.md).
 
 | Step | Model / tool |
 |---|---|

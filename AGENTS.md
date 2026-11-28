@@ -2,6 +2,13 @@
 
 Rules for every coding agent in this repo (Codex, Claude Code, others). Read this first.
 
+## Hackathon
+
+TSIN x OpenAI Codex Hackathon, 28 Nov 2026, track **Smart Cities and Global Connectivity** (Thailand). Read [docs/hackathon.md](docs/hackathon.md) before proposing anything: brief, judging criteria, the seven submission items, deadline (code freeze 17:30).
+
+- Use of Codex is 20% of the score. After any notable Codex-driven task, add a line to [docs/codex-usage.md](docs/codex-usage.md).
+- Users, data and examples are Thai. One working demo flow beats breadth.
+
 ## Spec-driven workflow (OpenSpec)
 
 This repo uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) (CLI pinned to 2.0.0: `npm i -g @fission-ai/openspec@2.0.0`).
