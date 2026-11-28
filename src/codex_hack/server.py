@@ -201,7 +201,11 @@ def create_app(
         return FileResponse(WEB_DIR / "call.html")
 
     @app.get("/officer")
+    @app.get("/police")
+    @app.get("/fire")
+    @app.get("/ambulance")
     async def officer_page() -> FileResponse:
+        # One page; /police, /fire and /ambulance lock the agency and its look.
         return FileResponse(WEB_DIR / "officer.html")
 
     @app.get("/dashboard")

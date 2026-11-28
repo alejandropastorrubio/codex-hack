@@ -56,7 +56,7 @@ Setting: Asok junction, where Sukhumvit Road crosses Asok Montri Road in Bangkok
 
 | Stage | Conversation | Expected server and dashboard effect |
 |---|---|---|
-| 0 | Police and fire teammates open the officer page on their phones and go on duty. | Dashboard lists the on-duty responders under police and fire. No incidents. |
+| 0 | Police and fire teammates open `/police` and `/fire` on their phones and go on duty. | Dashboard lists the on-duty responders under police and fire. No incidents. |
 | 1 | Caller one (laptop call page): Asok junction is flooded knee-high and cars are stalling; nobody is hurt. | Incident created: flood, Asok junction, no injuries, one report. Dispatched to police: the police phone rings. |
 | 2 | Caller two: the water is rising fast at Asok and an elderly woman is stuck in her car. The agent asks whether this is the flooding already reported at Asok junction; the caller confirms. | Second report linked to the same incident; summary now includes the trapped woman; no second dispatch. The ringing police card updates. |
 | 3 | Police answers. The briefing agent says, unprompted, that Asok junction is flooded, an elderly woman is stuck in her car and two callers reported it. Police asks fire and rescue for a boat; the agent confirms the agency. | Police line: in briefing. Fire line: ringing, "requested by" the police responder with their reason. |
@@ -143,13 +143,13 @@ Linking rules:
 
 ## 6. Frontend
 
-Three static pages, large type, restrained emergency colours, no decorative animation.
+Three static pages, large type. The caller and responder pages look like a phone call (decided 28 Nov 2026, replacing "restrained colours, no decorative animation"): dark call screen, round call controls, live captions as chat bubbles, a ringtone and not an alarm.
 
-- **Caller page (`/`):** Call and Hang up, call state, live transcript readable on a projector.
-- **Officer page (`/officer`):** name, agency and "Go on duty" (unlocks sound and microphone, keeps the screen awake). When rung: tone, vibration, and a card with type, location, summary, report count and, for escalations, who requested it. Answer starts the voice briefing.
+- **Caller page (`/`):** a phone call to "Bangkok emergency line": Call, Mute and Hang up, ringback while connecting, call timer, live captions readable on a projector.
+- **Officer page (`/officer`, `/police`, `/fire`, `/ambulance`):** one page with a look per agency. `/police`, `/fire` and `/ambulance` lock the agency; `/officer` lets the responder choose. Name and "Go on duty" (unlocks sound and microphone, keeps the screen awake), then a standby screen with the agency emblem and a clock. When rung: a full-screen incoming call with the agency's ringtone (police a classic ring-ring, fire a short melody, ambulance a two-tone), vibration, type, location, summary, report count and, for escalations, who requested it (shown first on fire and ambulance). Answer starts the voice briefing with Mute and Hang up. Emblems load from `web/img/<agency>.png` when present, otherwise a drawn icon.
 - **Dashboard (`/dashboard`):** responders on duty in three agency columns; incident cards with one status line per agency (accepted lines show name and arrival time, declined lines the reason, escalations who requested them); a reports counter; collapsible transcripts per caller and per briefing. A dashboard opened late shows the current state.
 
-Recommended, not yet in the specs: a persistent "Simulation" label on every page.
+The caller and responder pages carry a "Simulation" label; the dashboard does not yet.
 
 ## 7. Maps and flood data (later)
 
@@ -166,7 +166,7 @@ cloudflared tunnel --url http://localhost:8000
 
 Teammates open `https://<random>.trycloudflare.com/officer` on their phones. Phones need HTTPS for the microphone, so they use the tunnel even on the same Wi-Fi; mobile data also works. The tunnel URL changes when cloudflared restarts.
 
-Endpoints: `GET /` caller page, `GET /officer`, `GET /dashboard`, `GET /health`, `POST /api/call` (caller WebRTC offer), `POST /api/officer/call` (responder answer), `GET /api/events` (SSE, `role=dashboard` or `role=officer&agency=…&name=…`).
+Endpoints: `GET /` caller page, `GET /officer` (and `/police`, `/fire`, `/ambulance`), `GET /dashboard`, `GET /health`, `POST /api/call` (caller WebRTC offer), `POST /api/officer/call` (responder answer), `GET /api/events` (SSE, `role=dashboard` or `role=officer&agency=…&name=…`).
 
 Environment: `OPENAI_API_KEY` in `.env` (never committed). Optional overrides: `REALTIME_MODEL`, `TRANSCRIBE_MODEL`, `RING_TIMEOUT_S`.
 

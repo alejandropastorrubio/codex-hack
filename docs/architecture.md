@@ -11,8 +11,8 @@ sequenceDiagram
     participant C as Caller page (/)
     participant S as Our server
     participant O as OpenAI Realtime
-    participant P as Police page (/officer)
-    participant F as Fire page (/officer)
+    participant P as Police page (/police)
+    participant F as Fire page (/fire)
     participant D as Dashboard (/dashboard)
 
     C->>S: POST /api/call (SDP offer)
@@ -59,14 +59,14 @@ The server never invents a unit, an arrival time or a status. They come only fro
 | `src/codex_hack/sideband.py` | One server-side connection per call: transcript lines, tool calls, and queued system messages (never two responses at once). |
 | `web/voice.js` | Shared browser WebRTC client: microphone, SDP exchange, data channel and live transcript. |
 | `web/call.html` | Caller page at `/`. |
-| `web/officer.html` | Responder page at `/officer`: go on duty, ring, answer, briefing transcript. |
+| `web/officer.html` | Responder page at `/officer`, `/police`, `/fire` and `/ambulance` (agency locked, own look and ringtone): go on duty, ring, answer, briefing transcript. |
 | `web/dashboard.html` | Command dashboard at `/dashboard`: incidents, per-agency status, conversations, roster. |
 
 ## HTTP surface
 
 | Route | Purpose |
 |---|---|
-| `GET /`, `/officer`, `/dashboard` | The three pages. `/web/*` serves their assets. |
+| `GET /`, `/officer`, `/dashboard` | The three pages; `/police`, `/fire` and `/ambulance` serve the officer page with the agency locked. `/web/*` serves their assets. |
 | `GET /health` | Models in use. |
 | `POST /api/call` | Caller SDP offer → answer. Response header `X-Opening-Instructions` makes the agent greet first. |
 | `GET /api/events?role=dashboard` | SSE: `snapshot`, then `incident` and `duty`. |

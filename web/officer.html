@@ -3,140 +3,214 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1014">
-<title>Responder · Bangkok dispatch</title>
+<meta name="theme-color" content="#0a0c10">
+<title>Responder duty phone · FloodLink</title>
 <style>
+  /*
+   * Responder duty phone. One page, three looks: /police, /fire, /ambulance lock the agency
+   * and its theme; /officer lets the responder choose. Always dark, like a phone's call UI.
+   * Emblems load from /web/img/<agency>.png when present, otherwise a drawn fallback.
+   */
   :root {
-    --bg: #f3f4f6; --panel: #ffffff; --panel-2: #eef0f3; --text: #111418; --muted: #5b6470; --line: #dde1e7;
-    --go: #168a4a; --go-press: #116e3b; --hang: #c8321f; --hang-press: #a72816;
-    --ring: #b45309; --ring-bg: #fff4e0; --ok: #168a4a; --warn: #a3261a; --warn-bg: #fff0ed;
-    --caller: #0b63ce; --agent: #6d35c9;
-    --police: #2f6fe4; --ambulance: #0e8f8a; --fire: #e2531d;
-    --agency: var(--muted);
+    color-scheme: dark;
+    --text: #f5f6f8; --muted: rgba(235, 238, 244, .64); --glass: rgba(255, 255, 255, .08); --glass-2: rgba(255, 255, 255, .15);
+    --line: rgba(255, 255, 255, .14); --go: #22c55e; --go-press: #16a34a; --hang: #ef4444; --hang-press: #dc2626;
+    --ok: #4ade80; --warn: #ffb4ab; --warn-bg: rgba(239, 68, 68, .16); --hurt: #fcd34d; --hurt-bg: rgba(251, 191, 36, .13);
+    --bg-1: #222b3a; --bg-2: #0a0c10; --accent: #4f86f7; --on-accent: #fff; --ring: #93c5fd;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1014; --panel: #161a20; --panel-2: #1d222a; --text: #eef1f5; --muted: #98a2b0; --line: #2a3039;
-      --go: #1fa65a; --go-press: #188a4a; --hang: #e0422e; --hang-press: #bf3322;
-      --ring: #fbbf24; --ring-bg: #2c2410; --ok: #3ccf7e; --warn: #ffb4aa; --warn-bg: #3a1a17;
-      --caller: #6aa9ff; --agent: #b996ff;
-      --police: #5b8cff; --ambulance: #2cc4bc; --fire: #ff7a45;
-    }
-  }
-  body[data-agency="police"] { --agency: var(--police); }
-  body[data-agency="ambulance"] { --agency: var(--ambulance); }
-  body[data-agency="fire"] { --agency: var(--fire); }
+  body[data-agency="police"] { --bg-1: #3d121b; --bg-2: #060608; --accent: #a8203a; --on-accent: #fff; --ring: #ffffff; }
+  body[data-agency="fire"] { --bg-1: #571606; --bg-2: #100503; --accent: #ffd000; --on-accent: #1d1600; --ring: #ffd000; }
+  body[data-agency="ambulance"] { --bg-1: #064a44; --bg-2: #031311; --accent: #2dd4bf; --on-accent: #022421; --ring: #5eead4; }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
-  button { font: inherit; font-weight: 700; border: 0; border-radius: 14px; cursor: pointer; color: #fff; -webkit-tap-highlight-color: transparent; }
-  button:disabled { opacity: .45; cursor: not-allowed; }
+  body {
+    margin: 0; color: var(--text); background: var(--bg-2);
+    background-image: radial-gradient(130% 70% at 50% 0%, var(--bg-1) 0%, var(--bg-2) 75%);
+    background-attachment: fixed; font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .screen {
+    min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column;
+    padding: max(14px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom));
+  }
+  button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .sim { border: 1px solid rgba(252, 211, 77, .55); color: #fcd34d; border-radius: 999px; padding: 2px 10px; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+  .k { display: block; font-size: .72rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+
+  /* Emblems */
+  .emblem { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--s, 48px); height: var(--s, 48px); }
+  .emblem.xl { --s: 136px; } .emblem.lg { --s: 100px; } .emblem.sm { --s: 40px; } .emblem.xs { --s: 24px; }
+  .emblem > img, .emblem > svg { width: 100%; height: 100%; display: block; position: relative; z-index: 1; }
+  .emblem > svg { filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .45)); }
+  .emblem.photo[data-agency="police"] > img { border-radius: 50%; background: #fff; padding: 3%; object-fit: contain; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
+  .emblem.photo:not([data-agency="police"]) > img { object-fit: contain; mix-blend-mode: lighten; }
+  .emblem.ring::before, .emblem.ring::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--ring); opacity: 0; animation: ripple 2.2s ease-out infinite; }
+  .emblem.ring::after { animation-delay: 1.1s; }
 
   /* Go on duty */
-  .brand h1 { font-size: 1.45rem; margin: 8px 0 0; }
-  .brand p { margin: 2px 0 20px; color: var(--muted); }
+  .form-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: .85rem; font-weight: 600; }
+  .brand { text-align: center; margin: 5vh 0 26px; }
+  .brand h1 { font-size: 1.7rem; margin: 16px 0 2px; letter-spacing: -.01em; }
+  .brand p { margin: 0; color: var(--muted); }
   label.field { display: block; font-weight: 700; margin-bottom: 6px; }
-  input[type="text"] { width: 100%; font: inherit; font-size: 1.2rem; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
-  input[type="text"]:focus { outline: 3px solid color-mix(in srgb, var(--caller) 40%, transparent); border-color: var(--caller); }
-  fieldset { border: 0; padding: 0; margin: 22px 0; }
+  input[type="text"] { width: 100%; font: inherit; font-size: 1.2rem; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--text); }
+  input[type="text"]::placeholder { color: rgba(235, 238, 244, .4); }
+  input[type="text"]:focus { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); border-color: var(--accent); }
+  fieldset { border: 0; padding: 0; margin: 22px 0 0; }
   legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
   .agencies { display: grid; gap: 10px; }
-  .agency-opt { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); cursor: pointer; }
+  .agency-opt { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--glass); cursor: pointer; }
   .agency-opt input { position: absolute; opacity: 0; pointer-events: none; }
-  .agency-opt .swatch { width: 14px; height: 40px; border-radius: 4px; background: var(--c); flex: none; }
-  .agency-opt .name { font-size: 1.2rem; font-weight: 700; flex: 1; }
-  .agency-opt .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); font-size: 1.1rem; }
-  .agency-opt:has(input:checked) { border-color: var(--c); background: color-mix(in srgb, var(--c) 12%, var(--panel)); }
-  .agency-opt:has(input:focus-visible) { outline: 3px solid var(--c); outline-offset: 2px; }
-  .agency-opt.police { --c: var(--police); } .agency-opt.ambulance { --c: var(--ambulance); } .agency-opt.fire { --c: var(--fire); }
-  .primary { width: 100%; padding: 18px; font-size: 1.3rem; background: var(--go); }
-  .primary:active { background: var(--go-press); }
-  .hint { color: var(--muted); font-size: .95rem; margin: 14px 0 0; }
+  .agency-opt .name { font-size: 1.15rem; font-weight: 700; flex: 1; }
+  .agency-opt .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); }
+  .agency-opt:has(input:checked) { border-color: var(--text); background: var(--glass-2); }
+  .agency-opt:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
+  .primary { width: 100%; margin-top: 24px; padding: 18px; border: 0; border-radius: 16px; font-size: 1.25rem; font-weight: 800; background: var(--accent); color: var(--on-accent); }
+  .primary:active { filter: brightness(.9); }
+  .hint { color: var(--muted); font-size: .95rem; margin: 14px 0 0; text-align: center; }
+  .hint a { color: var(--text); }
 
   /* On duty */
-  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); border-left: 8px solid var(--agency); }
-  .duty-title { font-weight: 800; font-size: 1.1rem; }
-  .conn { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: .95rem; margin-top: 2px; }
-  .conn .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 4px 0 10px; }
+  .topbar .who { flex: 1; min-width: 0; }
+  .duty-title { font-weight: 800; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conn { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .88rem; }
+  .conn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
   .conn[data-state="live"] .dot { background: var(--ok); }
-  .conn[data-state="reconnecting"] { color: var(--ring); } .conn[data-state="reconnecting"] .dot { background: var(--ring); animation: blink 1s infinite; }
-  .ghost { background: transparent; color: var(--text); border: 1px solid var(--line); padding: 10px 14px; font-size: .95rem; flex: none; }
-  .notice { display: none; border-radius: 12px; padding: 12px 16px; margin: 14px 0 0; background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+  .conn[data-state="reconnecting"] { color: var(--hurt); } .conn[data-state="reconnecting"] .dot { background: var(--hurt); animation: blink 1s infinite; }
+  .ghost { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: .88rem; font-weight: 700; flex: none; }
+  .notice { display: none; border-radius: 14px; padding: 12px 16px; margin: 8px 0 0; background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(239, 68, 68, .35); font-weight: 600; }
   .notice.show { display: block; }
-  .notice.info { background: var(--panel-2); color: var(--text); }
-  .idle { text-align: center; color: var(--muted); padding: 56px 12px; margin: 0; }
-  .idle strong { display: block; color: var(--text); font-size: 1.2rem; margin-bottom: 6px; }
+  .notice.info { background: var(--glass); color: var(--text); border-color: var(--line); }
 
-  .card { margin-top: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
-  .card.ringing { border: 3px solid var(--ring); background: var(--ring-bg); animation: ringpulse 1.3s ease-in-out infinite; }
-  .card.stopped { opacity: .75; }
-  .card-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .9rem; }
-  .incoming { color: var(--ring); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-  .badge { font-weight: 800; text-transform: uppercase; letter-spacing: .05em; font-size: .8rem; padding: 3px 9px; border-radius: 6px; background: var(--text); color: var(--bg); }
+  .standby { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 8px 40px; }
+  .standby .unit { margin-top: 14px; font-weight: 800; font-size: 1.15rem; letter-spacing: .02em; }
+  .clock { font-size: 4.6rem; font-weight: 300; letter-spacing: -.03em; line-height: 1; margin-top: 26px; font-variant-numeric: tabular-nums; }
+  .date { color: var(--muted); margin-top: 6px; }
+  .waiting { margin-top: 34px; padding: 14px 18px; border-radius: 18px; background: var(--glass); border: 1px solid var(--line); max-width: 360px; }
+  .waiting strong { display: block; font-size: 1.05rem; }
+  .waiting span { color: var(--muted); font-size: .95rem; }
+
+  /* Incoming call */
+  #cards { display: flex; flex-direction: column; }
+  .card.ringing { display: flex; flex-direction: column; margin-top: 6px; }
+  /* A single incoming call fills the phone: details scroll, Answer stays on screen. */
+  #screen-duty:has(#cards > .card.ringing:only-child) { height: 100dvh; min-height: 520px; }
+  #cards:has(> .card.ringing:only-child) { flex: 1; min-height: 0; }
+  #cards > .card.ringing:only-child { flex: 1; min-height: 0; }
+  #cards > .card.ringing:only-child .incident { min-height: 0; overflow-y: auto; }
+  @media (max-height: 760px) { .emblem.lg { --s: 76px; } .incoming { padding: 8px 0; } .incoming-title { font-size: 1.3rem; margin-top: 8px; } }
+  .lightbar { display: flex; gap: 6px; }
+  .lightbar i { flex: 1; height: 6px; border-radius: 4px; background: var(--accent); }
+  body[data-agency="police"] .lightbar i:first-child { background: #ef2b3c; }
+  body[data-agency="police"] .lightbar i:last-child { background: #2f6bff; }
+  body[data-agency="fire"] .lightbar i { background: repeating-linear-gradient(-45deg, #ffd000 0 10px, #151515 10px 20px); }
+  body[data-agency="ambulance"] .lightbar i:last-child { background: #fff; }
+  .incoming { text-align: center; padding: 14px 0 12px; }
+  .incoming-title { font-size: 1.55rem; font-weight: 700; margin-top: 12px; line-height: 1.2; }
+  .incoming-from { color: var(--muted); margin-top: 4px; }
+  .incident { background: var(--glass); border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px; }
+  .inc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .9rem; }
+  .badge { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; padding: 3px 10px; border-radius: 6px; background: var(--accent); color: var(--on-accent); }
   .inc-id { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
   .reports { margin-left: auto; font-weight: 700; }
-  .loc { font-size: 1.9rem; line-height: 1.15; margin: 10px 0 6px; overflow-wrap: anywhere; }
-  .summary { font-size: 1.15rem; margin: 0 0 8px; }
-  .meta { margin: 4px 0; }
-  .k { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 6px; }
-  .req { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--panel-2); font-weight: 600; }
-  .answer { width: 100%; margin-top: 16px; padding: 20px; font-size: 1.5rem; background: var(--go); }
-  .answer:active { background: var(--go-press); }
-  .stopped-text { margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--panel-2); font-weight: 700; text-align: center; font-size: 1.1rem; }
+  .loc { font-size: 1.6rem; line-height: 1.15; margin: 8px 0 4px; overflow-wrap: anywhere; }
+  .summary { font-size: 1.1rem; margin: 6px 0 0; }
+  .hurt { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--hurt-bg); color: var(--hurt); font-weight: 700; font-size: 1.08rem; }
+  .hurt .k { color: inherit; opacity: .8; }
+  .req { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); font-size: 1.05rem; }
+  .incident > * + .req { margin: 12px 0 0; }
+  .req .reason { display: block; margin-top: 4px; font-style: italic; }
+  .answer-row { margin-top: auto; padding: 16px 0 4px; display: flex; justify-content: center; }
 
-  /* Call */
-  .call-incident { background: var(--panel); border: 1px solid var(--line); border-left: 8px solid var(--agency); border-radius: 16px; padding: 14px 16px; }
-  .call-incident .loc { font-size: 1.5rem; margin: 6px 0 4px; }
-  .call-incident .summary { font-size: 1rem; margin: 0; }
-  .call-bar { display: flex; align-items: center; gap: 12px; margin: 14px 0 10px; }
-  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 700; font-size: .9rem; background: var(--panel); }
-  .pill[data-state="in-call"] { color: var(--ok); border-color: var(--ok); }
-  #call-timer { font-variant-numeric: tabular-nums; color: var(--muted); }
-  #transcript { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 4px 14px; min-height: 180px; max-height: 46vh; overflow-y: auto; }
-  #transcript:empty::before { content: "The briefing will appear here."; display: block; color: var(--muted); padding: 14px 0; }
-  .row { padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 1.15rem; }
-  .row:last-child { border-bottom: 0; }
-  .who { font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
-  .row.caller .who { color: var(--agency); } .row.agent .who { color: var(--agent); }
-  .text.pending { color: var(--muted); }
-  .hang { width: 100%; margin-top: 14px; padding: 18px; font-size: 1.3rem; background: var(--hang); }
-  .hang:active { background: var(--hang-press); }
+  .card.stopped, .card.answering { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); }
+  .missed-icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(239, 68, 68, .18); color: #f87171; }
+  .missed-icon svg { width: 20px; height: 20px; fill: currentColor; transform: rotate(135deg); }
+  .card.answering .missed-icon { background: rgba(74, 222, 128, .16); color: var(--ok); }
+  .card.answering .missed-icon svg { transform: none; }
+  .missed-title { font-weight: 800; }
+  .missed-sub { color: var(--muted); font-size: .92rem; }
 
-  @keyframes ringpulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ring) 55%, transparent); } 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--ring) 0%, transparent); } }
+  /* Round call controls */
+  .ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--text); font-size: .92rem; font-weight: 700; }
+  .ctl .disc { width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; background: var(--glass-2); transition: transform .1s; }
+  .ctl svg { width: 34px; height: 34px; fill: currentColor; }
+  .ctl:active .disc { transform: scale(.93); }
+  .ctl:focus-visible { outline: none; }
+  .ctl:focus-visible .disc { outline: 3px solid #fff; outline-offset: 3px; }
+  .ctl.answer .disc { width: 88px; height: 88px; background: var(--go); box-shadow: 0 0 0 0 rgba(34, 197, 94, .6); animation: callpulse 1.6s ease-out infinite; }
+  .ctl.answer svg { width: 40px; height: 40px; animation: wiggle 1.6s ease-in-out infinite; }
+  .ctl.hang .disc { background: var(--hang); } .ctl.hang svg { transform: rotate(135deg); }
+  .ctl.mute[aria-pressed="true"] .disc { background: var(--text); color: var(--bg-2); }
+  .ctl .icon-off { display: none; }
+  .ctl.mute[aria-pressed="true"] .icon-on { display: none; }
+  .ctl.mute[aria-pressed="true"] .icon-off { display: block; }
+
+  /* Briefing call */
+  .call-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: .88rem; font-weight: 700; }
+  .call-top .unit-chip { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .call-top .unit-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .call-head { text-align: center; margin: 14px 0 14px; }
+  .call-head .avatar { width: 64px; height: 64px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, #44546f, #1d2636); }
+  .call-head .avatar svg { width: 32px; height: 32px; fill: #fff; }
+  .call-name { font-size: 1.45rem; font-weight: 600; }
+  .call-status { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #call-state[data-state="in-call"] { color: var(--ok); }
+  .call-incident .loc { font-size: 1.35rem; margin: 6px 0 2px; }
+  .call-incident .summary { font-size: 1rem; }
+  .call-incident .hurt { font-size: 1rem; }
+  .captions-label { margin: 16px 6px 8px; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  #screen-call { height: 100dvh; min-height: 560px; }
+  #transcript { flex: 1; min-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 2px 8px; }
+  #transcript:empty::before { content: "The briefing appears here as it is spoken."; margin: auto; color: var(--muted); text-align: center; }
+  .row { max-width: 88%; align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; }
+  .row.caller { align-self: flex-end; align-items: flex-end; }
+  .row .who { margin: 0 8px 3px; color: var(--muted); font-size: .7rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+  .row .text { background: var(--glass-2); padding: 9px 14px; border-radius: 20px 20px 20px 6px; font-size: 1.12rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .row.caller .text { background: var(--accent); color: var(--on-accent); border-radius: 20px 20px 6px 20px; }
+  .row .text.pending { opacity: .6; }
+  .call-controls { display: flex; justify-content: center; gap: 48px; padding-top: 14px; }
+
+  @keyframes ripple { from { transform: scale(1); opacity: .85; } to { transform: scale(1.6); opacity: 0; } }
+  @keyframes callpulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 100% { box-shadow: 0 0 0 22px rgba(34, 197, 94, 0); } }
+  @keyframes wiggle { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
   @keyframes blink { 50% { opacity: .3; } }
-  @media (prefers-reduced-motion: reduce) { .card.ringing, .conn .dot { animation: none !important; } }
+  @media (max-width: 380px) { .clock { font-size: 3.8rem; } .loc { font-size: 1.5rem; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
-  <section id="screen-form">
+  <section id="screen-form" class="screen">
+    <div class="form-top"><span>FloodLink</span><span class="sim">Simulation</span></div>
     <header class="brand">
-      <h1>Bangkok emergency dispatch</h1>
-      <p>Responder phone</p>
+      <span class="emblem-slot" data-emblem="current" data-size="xl"></span>
+      <h1 id="form-title">Responder duty phone</h1>
+      <p id="form-sub">Bangkok emergency dispatch</p>
     </header>
     <form id="duty-form" novalidate>
       <label class="field" for="name">Your name</label>
       <input type="text" id="name" autocomplete="name" maxlength="40" placeholder="e.g. Somchai" required>
-      <fieldset>
+      <fieldset id="agency-field">
         <legend>Agency</legend>
         <div class="agencies">
-          <label class="agency-opt police"><input type="radio" name="agency" value="police"><span class="swatch"></span><span class="name">Police</span><span class="num">191</span></label>
-          <label class="agency-opt ambulance"><input type="radio" name="agency" value="ambulance"><span class="swatch"></span><span class="name">Ambulance</span><span class="num">1669</span></label>
-          <label class="agency-opt fire"><input type="radio" name="agency" value="fire"><span class="swatch"></span><span class="name">Fire &amp; rescue</span><span class="num">199</span></label>
+          <label class="agency-opt"><input type="radio" name="agency" value="police"><span class="emblem-slot" data-emblem="police" data-size="sm"></span><span class="name">Police</span><span class="num">191</span></label>
+          <label class="agency-opt"><input type="radio" name="agency" value="ambulance"><span class="emblem-slot" data-emblem="ambulance" data-size="sm"></span><span class="name">Ambulance</span><span class="num">1669</span></label>
+          <label class="agency-opt"><input type="radio" name="agency" value="fire"><span class="emblem-slot" data-emblem="fire" data-size="sm"></span><span class="name">Fire &amp; rescue</span><span class="num">199</span></label>
         </div>
       </fieldset>
       <button type="submit" class="primary" id="go">Go on duty</button>
       <p class="hint">Keep this page open with the screen on. Use earphones for briefings.</p>
+      <p class="hint" id="switch-agency" hidden><a href="/officer">Choose another agency</a></p>
       <div id="form-notice" class="notice" role="alert"></div>
     </form>
   </section>
 
-  <section id="screen-duty" hidden>
-    <header class="bar">
-      <div>
+  <section id="screen-duty" class="screen" hidden>
+    <header class="topbar">
+      <span class="emblem-slot" data-emblem="current" data-size="sm"></span>
+      <div class="who">
         <div class="duty-title" id="duty-title">On duty</div>
         <div class="conn" id="conn" data-state="connecting"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
       </div>
@@ -144,14 +218,41 @@
     </header>
     <div id="banner" class="notice" role="alert"></div>
     <div id="cards" aria-live="assertive"></div>
-    <p id="idle" class="idle"><strong>Waiting for incidents</strong>Your phone rings here when your agency is dispatched.</p>
+    <div id="idle" class="standby">
+      <span class="emblem-slot" data-emblem="current" data-size="xl"></span>
+      <div class="unit" id="standby-unit"></div>
+      <div class="clock" id="clock">--:--</div>
+      <div class="date" id="date"></div>
+      <div class="waiting"><strong>Waiting for dispatch</strong><span id="idle-text">Your phone rings here when your agency is dispatched.</span></div>
+    </div>
   </section>
 
-  <section id="screen-call" hidden>
-    <div id="call-incident" class="call-incident"></div>
-    <div class="call-bar"><span class="pill" id="call-state" data-state="connecting">Connecting…</span><span id="call-timer"></span></div>
+  <section id="screen-call" class="screen" hidden>
+    <div class="call-top">
+      <span class="unit-chip"><span class="emblem-slot" data-emblem="current" data-size="xs"></span><span id="call-unit"></span></span>
+      <span class="sim">Simulation</span>
+    </div>
+    <header class="call-head">
+      <div class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h4v1h-7v2h6c1.66 0 3-1.34 3-3V10c0-4.97-4.03-9-9-9z"/></svg></div>
+      <div class="call-name">Dispatch AI</div>
+      <div class="call-status"><span id="call-state" data-state="connecting">Connecting…</span> <span id="call-timer"></span></div>
+    </header>
+    <div id="call-incident" class="incident call-incident"></div>
+    <div class="captions-label">Live captions</div>
     <section id="transcript" aria-live="polite"></section>
-    <button class="hang" id="hangup">Hang up</button>
+    <div class="call-controls">
+      <button class="ctl mute" id="mute" aria-pressed="false">
+        <span class="disc">
+          <svg class="icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></svg>
+          <svg class="icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></svg>
+        </span>
+        <span>Mute</span>
+      </button>
+      <button class="ctl hang" id="hangup">
+        <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span>
+        <span>Hang up</span>
+      </button>
+    </div>
   </section>
   <audio id="remote-audio" autoplay playsinline></audio>
 </main>
@@ -159,56 +260,87 @@
 <script type="module">
 // ---- Pure helpers (no DOM), kept separate so they can be checked in node ----
 const AGENCIES = {
-  police: { label: "Police", number: "191" },
-  ambulance: { label: "Ambulance", number: "1669" },
-  fire: { label: "Fire & rescue", number: "199" },
+  police: { label: "Police", number: "191", phone: "Police duty phone",
+    idle: "Your phone rings here when police are dispatched to an incident." },
+  ambulance: { label: "Ambulance", number: "1669", phone: "Ambulance duty phone",
+    idle: "Your phone rings here when an ambulance is dispatched or another responder asks for one." },
+  fire: { label: "Fire & rescue", number: "199", phone: "Fire & rescue duty phone",
+    idle: "Your phone rings here when fire and rescue is dispatched or another responder asks for you." },
 };
 const TYPES = { flood: "Flood", fire: "Fire", medical: "Medical", crime: "Crime", traffic: "Traffic", other: "Other" };
 const RING_CYCLE_MS = 2600;
 const STOPPED_LINGER_MS = 6000;
+const EMBLEM_FILES = { police: "/web/img/police.png", fire: "/web/img/fire.png", ambulance: "/web/img/ambulance.png" };
+const emblemSrc = {}; // agency -> image URL, once that image has loaded
+
+const PHONE_PATH = "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z";
+const HEADSET_PATH = "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h4v1h-7v2h6c1.66 0 3-1.34 3-3V10c0-4.97-4.03-9-9-9z";
+const FLAME_PATH = "M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z";
+const FALLBACK_EMBLEMS = {
+  police: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#fff"/><circle cx="32" cy="32" r="27.5" fill="#15151b"/><circle cx="32" cy="32" r="23.5" fill="none" stroke="#a8203a" stroke-width="2.5"/><path d="M32 14l14.5 5.4v10c0 9.2-6 17.3-14.5 20.2-8.5-2.9-14.5-11-14.5-20.2v-10z" fill="#fff"/><path d="M32 22.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" fill="#a8203a"/></svg>`,
+  fire: `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3l26 7v18c0 16.5-11 28.7-26 33C17 56.7 6 44.5 6 28V10z" fill="#ffd000" stroke="#1f7a37" stroke-width="3" stroke-linejoin="round"/><g transform="translate(12.8 12) scale(1.6)"><path d="${FLAME_PATH}" fill="#d7261e"/></g></svg>`,
+  ambulance: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#0f766e"/><circle cx="32" cy="32" r="27" fill="none" stroke="#5eead4" stroke-width="2"/><polyline points="12,34 22,34 27,21 35,45 40,30 44,34 52,34" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  dispatch: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#2a3446"/><g transform="translate(14 14) scale(1.5)"><path d="${HEADSET_PATH}" fill="#fff"/></g></svg>`,
+};
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 function agencyLabel(agency) { return (AGENCIES[agency] || { label: agency || "Unknown" }).label; }
+function unitLabel(agency) { const a = AGENCIES[agency]; return a ? `${a.label} · ${a.number}` : "Bangkok emergency dispatch"; }
 function typeLabel(type) { return TYPES[type] || (type ? String(type).charAt(0).toUpperCase() + String(type).slice(1) : "Incident"); }
 function assignmentFor(incident, agency) { return ((incident && incident.assignments) || []).find((a) => a.agency === agency) || null; }
 function reportCount(incident) { const n = ((incident && incident.reports) || []).length; return `${n} ${n === 1 ? "report" : "reports"}`; }
 function hasText(value) { return value != null && String(value).trim() !== ""; }
 
-function incidentBody(incident, agency) {
+function emblemHtml(agency, size = "", ring = false) {
+  const key = AGENCIES[agency] ? agency : "dispatch";
+  const src = emblemSrc[key];
+  const inner = src ? `<img src="${esc(src)}" alt="">` : FALLBACK_EMBLEMS[key];
+  return `<span class="emblem ${size}${src ? " photo" : ""}${ring ? " ring" : ""}" data-agency="${key}">${inner}</span>`;
+}
+
+// Police reads the scene first. Fire and ambulance usually come in on a request,
+// so who asked and who is hurt or trapped go to the top.
+function incidentHtml(incident, agency) {
   const a = assignmentFor(incident, agency);
   const req = a && a.requested_by;
-  return `
-    <h2 class="loc">${esc(incident.location || "Location unknown")}</h2>
-    ${hasText(incident.summary) ? `<p class="summary">${esc(incident.summary)}</p>` : ""}
-    ${hasText(incident.injuries) ? `<p class="meta"><span class="k">Injuries</span>${esc(incident.injuries)}</p>` : ""}
-    ${req ? `<p class="req">Requested by ${esc(req.name)} (${esc(agencyLabel(req.agency))})${hasText(req.reason) ? `: ${esc(req.reason)}` : ""}</p>` : ""}`;
+  const head = `<div class="inc-head"><span class="badge">${esc(typeLabel(incident.type))}</span><span class="inc-id">${esc(incident.id)}</span><span class="reports">${esc(reportCount(incident))}</span></div>`;
+  const loc = `<h2 class="loc">${esc(incident.location || "Location unknown")}</h2>`;
+  const summary = hasText(incident.summary) ? `<p class="summary">${esc(incident.summary)}</p>` : "";
+  const hurt = hasText(incident.injuries) ? `<div class="hurt"><span class="k">Hurt or trapped</span>${esc(incident.injuries)}</div>` : "";
+  const request = req ? `<div class="req"><span class="k">Requested by</span><strong>${esc(req.name)}</strong> · ${esc(agencyLabel(req.agency))}${hasText(req.reason) ? `<span class="reason">“${esc(req.reason)}”</span>` : ""}</div>` : "";
+  if (agency === "police") return head + loc + summary + hurt + request;
+  return request + head + loc + hurt + summary;
+}
+
+function incomingTitle(incident, agency) {
+  const a = assignmentFor(incident, agency);
+  const req = a && a.requested_by;
+  return req ? `Request from ${agencyLabel(req.agency)}` : "Incoming dispatch call";
 }
 
 function cardHtml(card, agency) {
   const inc = card.incident;
-  const ringing = card.status === "ringing";
-  return `<article class="card ${ringing ? "ringing" : card.status}" data-id="${esc(inc.id)}">
-    <div class="card-top">
-      ${ringing ? `<span class="incoming">Incoming</span>` : ""}
-      <span class="badge">${esc(typeLabel(inc.type))}</span>
-      <span class="inc-id">${esc(inc.id)}</span>
-      <span class="reports">${esc(reportCount(inc))}</span>
-    </div>
-    ${incidentBody(inc, agency)}
-    ${ringing ? `<button class="answer" data-answer="${esc(inc.id)}">Answer</button>` : ""}
-    ${card.status === "stopped" ? `<div class="stopped-text">${esc(card.note)}</div>` : ""}
-    ${card.status === "answering" ? `<div class="stopped-text">Connecting…</div>` : ""}
+  if (card.status === "ringing") {
+    return `<article class="card ringing" data-id="${esc(inc.id)}">
+      <div class="lightbar" aria-hidden="true"><i></i><i></i></div>
+      <div class="incoming">
+        ${emblemHtml(agency, "lg", true)}
+        <div class="incoming-title">${esc(incomingTitle(inc, agency))}</div>
+        <div class="incoming-from">FloodLink dispatch AI · ${esc(inc.id)}</div>
+      </div>
+      <div class="incident">${incidentHtml(inc, agency)}</div>
+      <div class="answer-row">
+        <button class="ctl answer" data-answer="${esc(inc.id)}"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PHONE_PATH}"/></svg></span><span>Answer</span></button>
+      </div>
+    </article>`;
+  }
+  const title = card.status === "answering" ? "Connecting…" : card.note;
+  return `<article class="card ${esc(card.status)}" data-id="${esc(inc.id)}">
+    <span class="missed-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PHONE_PATH}"/></svg></span>
+    <div><div class="missed-title">${esc(title)}</div><div class="missed-sub">${esc(typeLabel(inc.type))} · ${esc(inc.location || "Location unknown")} · ${esc(inc.id)}</div></div>
   </article>`;
-}
-
-function callHeaderHtml(incident, agency) {
-  return `<div class="card-top">
-      <span class="badge">${esc(typeLabel(incident.type))}</span>
-      <span class="inc-id">${esc(incident.id)}</span>
-      <span class="reports">${esc(reportCount(incident))}</span>
-    </div>${incidentBody(incident, agency)}`;
 }
 
 function stopText(reason, takenBy) {
@@ -222,14 +354,18 @@ if (typeof document !== "undefined") boot();
 async function boot() {
   const { startCall, createTranscript } = await import("/web/voice.js");
   const STORE_KEY = "bkk-dispatch-responder";
+  // /police, /fire and /ambulance lock the agency; /officer lets the responder choose.
+  const PATH_AGENCY = { "/police": "police", "/fire": "fire", "/ambulance": "ambulance" }[location.pathname.replace(/\/+$/, "")] || null;
   const $ = (id) => document.getElementById(id);
   const ui = {
     screens: { form: $("screen-form"), duty: $("screen-duty"), call: $("screen-call") },
-    form: $("duty-form"), name: $("name"), formNotice: $("form-notice"),
+    form: $("duty-form"), name: $("name"), formNotice: $("form-notice"), formTitle: $("form-title"), formSub: $("form-sub"),
+    agencyField: $("agency-field"), switchAgency: $("switch-agency"),
     dutyTitle: $("duty-title"), conn: $("conn"), connText: $("conn-text"), off: $("off"),
-    banner: $("banner"), cards: $("cards"), idle: $("idle"),
-    callIncident: $("call-incident"), callState: $("call-state"), callTimer: $("call-timer"),
-    transcript: $("transcript"), hangup: $("hangup"), audio: $("remote-audio"),
+    banner: $("banner"), cards: $("cards"), idle: $("idle"), standbyUnit: $("standby-unit"), idleText: $("idle-text"),
+    clock: $("clock"), date: $("date"),
+    callUnit: $("call-unit"), callIncident: $("call-incident"), callState: $("call-state"), callTimer: $("call-timer"),
+    transcript: $("transcript"), hangup: $("hangup"), mute: $("mute"), audio: $("remote-audio"),
   };
   const transcript = createTranscript(ui.transcript, { caller: "You", agent: "Dispatch AI" });
 
@@ -244,15 +380,67 @@ async function boot() {
   let callTimerId = null;
   let activeCall = null;     // { id, incident, handle, connected }
   const cards = new Map();   // incident id -> { incident, status: ringing|answering|stopped, note, stopInfo, reRung, removeTimer }
-  const baseTitle = document.title;
+  let baseTitle = document.title;
   let lastCardsHtml = "";
+
+  // ---- Agency look ----
+  function chosenAgency() {
+    if (me) return me.agency;
+    if (PATH_AGENCY) return PATH_AGENCY;
+    const checked = ui.form.querySelector('input[name="agency"]:checked');
+    return checked ? checked.value : null;
+  }
+
+  function refreshEmblems() {
+    const current = chosenAgency();
+    document.querySelectorAll("[data-emblem]").forEach((slot) => {
+      const agency = slot.dataset.emblem === "current" ? current : slot.dataset.emblem;
+      slot.innerHTML = emblemHtml(agency, slot.dataset.size || "");
+    });
+  }
+
+  function applyAgency() {
+    const agency = chosenAgency();
+    if (agency) document.body.dataset.agency = agency;
+    else delete document.body.dataset.agency;
+    const info = AGENCIES[agency];
+    ui.formTitle.textContent = info ? info.phone : "Responder duty phone";
+    ui.formSub.textContent = info ? `${unitLabel(agency)} · Bangkok emergency dispatch` : "Bangkok emergency dispatch";
+    ui.standbyUnit.textContent = unitLabel(agency);
+    ui.idleText.textContent = info ? info.idle : "Your phone rings here when your agency is dispatched.";
+    baseTitle = info ? `${info.phone} · FloodLink` : "Responder duty phone · FloodLink";
+    if (!ringTimer) document.title = baseTitle;
+    refreshEmblems();
+  }
+
+  for (const [agency, src] of Object.entries(EMBLEM_FILES)) {
+    const img = new Image();
+    img.onload = () => { emblemSrc[agency] = src; refreshEmblems(); lastCardsHtml = ""; render(); };
+    img.src = src;
+  }
 
   // Saved name and agency
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
     if (saved && saved.name) ui.name.value = saved.name;
-    if (saved && AGENCIES[saved.agency]) ui.form.querySelector(`input[value="${saved.agency}"]`).checked = true;
+    if (!PATH_AGENCY && saved && AGENCIES[saved.agency]) ui.form.querySelector(`input[value="${saved.agency}"]`).checked = true;
   } catch {}
+  if (PATH_AGENCY) {
+    ui.form.querySelector(`input[value="${PATH_AGENCY}"]`).checked = true;
+    ui.agencyField.hidden = true;
+    ui.switchAgency.hidden = false;
+  }
+  ui.form.addEventListener("change", (event) => { if (event.target.name === "agency") applyAgency(); });
+  applyAgency();
+
+  // ---- Clock on the standby screen ----
+  function tickClock() {
+    const now = new Date();
+    ui.clock.textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    ui.date.textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  }
+  tickClock();
+  setInterval(tickClock, 10000);
 
   function show(screen) {
     for (const [key, el] of Object.entries(ui.screens)) el.hidden = key !== screen;
@@ -294,11 +482,69 @@ async function boot() {
     osc.stop(start + dur + 0.05);
   }
 
+  // Classic telephone ring: two partials trilled at 20 Hz, for `dur` seconds.
+  function trill(start, dur) {
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.exponentialRampToValueAtTime(0.45, start + 0.01);
+    env.gain.setValueAtTime(0.45, start + dur - 0.02);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    const trem = audioCtx.createGain();
+    trem.gain.value = 0.5;
+    const lfo = audioCtx.createOscillator();
+    const depth = audioCtx.createGain();
+    lfo.type = "square";
+    lfo.frequency.value = 20;
+    depth.gain.value = 0.5;
+    lfo.connect(depth).connect(trem.gain); // trem gain swings between 0 and 1
+    trem.connect(env).connect(ringMaster);
+    for (const freq of [1050, 1300]) {
+      const osc = audioCtx.createOscillator();
+      osc.frequency.value = freq;
+      osc.connect(trem);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    }
+    lfo.start(start);
+    lfo.stop(start + dur + 0.05);
+  }
+
+  // One soft mallet note with a quick decay, for a mobile-style melodic ringtone.
+  function chime(freq, start, dur = 0.4, level = 0.5) {
+    const env = audioCtx.createGain();
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.exponentialRampToValueAtTime(level, start + 0.006);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    env.connect(ringMaster);
+    for (const [mult, amount] of [[1, 1], [4, 0.12]]) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.frequency.value = freq * mult;
+      g.gain.value = amount;
+      osc.connect(g).connect(env);
+      osc.start(start);
+      osc.stop(start + dur + 0.05);
+    }
+  }
+
+  // Each agency has its own ringtone, so the police and fire phones are told apart on stage.
+  const RINGS = {
+    // Police: classic telephone "ring-ring".
+    police(t) { trill(t, 0.4); trill(t + 0.6, 0.4); },
+    // Fire and rescue: a short melodic ringtone, played twice.
+    fire(t) {
+      const notes = [659, 784, 988, 1319, 988, 784];
+      for (const pass of [0, 1.05]) notes.forEach((f, i) => chime(f, t + pass + i * 0.14));
+    },
+    // Ambulance (and fallback): electronic two-tone ring.
+    ambulance(t) { [960, 770, 960, 770].forEach((f, i) => tone(f, t + i * 0.38, 0.34)); },
+  };
+
   function ringCycle() {
     if (audioCtx && ringMaster) {
       if (audioCtx.state === "suspended") audioCtx.resume();
       const t = audioCtx.currentTime + 0.05;
-      [960, 770, 960, 770].forEach((f, i) => tone(f, t + i * 0.38, 0.34));
+      (RINGS[me && me.agency] || RINGS.ambulance)(t);
     }
     try { navigator.vibrate && navigator.vibrate([400, 150, 400]); } catch {}
   }
@@ -335,7 +581,7 @@ async function boot() {
   // ---- Event stream ----
   function setConn(state) {
     ui.conn.dataset.state = state;
-    ui.connText.textContent = { live: "Connected", reconnecting: "Reconnecting…", connecting: "Connecting…" }[state] || state;
+    ui.connText.textContent = { live: "On duty · connected", reconnecting: "Reconnecting…", connecting: "Connecting…" }[state] || state;
   }
 
   function openStream() {
@@ -422,7 +668,8 @@ async function boot() {
     const list = [...cards.values()].sort((a, b) => String(b.incident.created_at || "").localeCompare(String(a.incident.created_at || "")));
     const html = list.map((c) => cardHtml(c, me ? me.agency : null)).join("");
     if (html !== lastCardsHtml) { ui.cards.innerHTML = html; lastCardsHtml = html; }
-    ui.idle.hidden = list.length > 0;
+    // Standby (clock) only when nothing is ringing; missed and taken notes sit above it.
+    ui.idle.hidden = list.some((c) => c.status === "ringing");
     updateRinging();
   }
 
@@ -430,11 +677,11 @@ async function boot() {
   ui.form.addEventListener("submit", (event) => {
     event.preventDefault();
     const name = ui.name.value.trim();
-    const checked = ui.form.querySelector('input[name="agency"]:checked');
+    const agency = chosenAgency();
     if (!name) { notice(ui.formNotice, "Enter your name."); ui.name.focus(); return; }
-    if (!checked) { notice(ui.formNotice, "Choose your agency."); return; }
+    if (!agency) { notice(ui.formNotice, "Choose your agency."); return; }
     notice(ui.formNotice, "");
-    me = { name, agency: checked.value };
+    me = { name, agency };
     try { localStorage.setItem(STORE_KEY, JSON.stringify(me)); } catch {}
 
     // All of this runs inside the tap, which browsers require for audio, mic and wake lock.
@@ -448,8 +695,9 @@ async function boot() {
       notice(ui.banner, "No microphone access on this connection. Open the page over HTTPS (the tunnel link) to take briefings.");
     }
 
-    document.body.dataset.agency = me.agency;
-    ui.dutyTitle.textContent = `On duty · ${agencyLabel(me.agency)} · ${me.name}`;
+    applyAgency();
+    ui.dutyTitle.textContent = me.name;
+    ui.callUnit.textContent = `${unitLabel(me.agency)} · ${me.name}`;
     lastCardsHtml = "";
     render();
     show("duty");
@@ -465,7 +713,7 @@ async function boot() {
     render();
     releaseWakeLock();
     notice(ui.banner, "");
-    delete document.body.dataset.agency;
+    applyAgency();
     show("form");
   });
 
@@ -477,12 +725,12 @@ async function boot() {
 
   function setCallState(state) {
     ui.callState.dataset.state = state;
-    ui.callState.textContent = { connecting: "Connecting…", "in-call": "In briefing" }[state] || state;
+    ui.callState.textContent = { connecting: "Connecting…", "in-call": "In briefing ·" }[state] || state;
     clearInterval(callTimerId);
     ui.callTimer.textContent = "";
     if (state === "in-call") {
       const start = Date.now();
-      const tick = () => { const s = Math.floor((Date.now() - start) / 1000); ui.callTimer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+      const tick = () => { const s = Math.floor((Date.now() - start) / 1000); ui.callTimer.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; };
       tick(); callTimerId = setInterval(tick, 1000);
     }
   }
@@ -496,7 +744,8 @@ async function boot() {
     activeCall = call;
     render(); // stops the ring
     notice(ui.banner, "");
-    ui.callIncident.innerHTML = callHeaderHtml(card.incident, me.agency);
+    ui.callIncident.innerHTML = incidentHtml(card.incident, me.agency);
+    ui.mute.setAttribute("aria-pressed", "false");
     transcript.clear();
     setCallState("connecting");
     show("call");
@@ -553,6 +802,11 @@ async function boot() {
   }
 
   ui.hangup.addEventListener("click", () => { if (activeCall && activeCall.handle) activeCall.handle.hangup(); });
+  ui.mute.addEventListener("click", () => {
+    if (!activeCall || !activeCall.handle) return;
+    const on = activeCall.handle.mute(!activeCall.handle.muted);
+    ui.mute.setAttribute("aria-pressed", String(on));
+  });
 }
 </script>
 </body>
