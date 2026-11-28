@@ -33,9 +33,9 @@ Alternative: the browser forwards tool calls to the server over HTTP and passes 
 
 **2. Data model: one incident, many reports, one assignment per agency.**
 `src/codex_hack/incidents.py`:
-- **Incident:** id, type, location, summary, injuries, callback numbers, `reports` and `assignments`.
+- **Incident:** id, type, location, summary, injuries, `reports` and `assignments`. No callback numbers: callers use a web page, so there is no number to call back.
 - **Report:** caller call ID, time, transcript as `{role, text, item_id}` lines, connected flag.
-- **Assignment:** one per agency (police, rescue). Holds status (ringing, in_briefing, accepted, declined, unanswered, no_unit), responder name, arrival minutes, decline reason, `requested_by` (responder name and reason, for escalations), briefing call ID and briefing transcript.
+- **Assignment:** one per agency (police, rescue). Holds status (ringing, in_briefing, accepted, declined, handed_over, unanswered, no_unit), responder name, arrival minutes and when they accepted, decline reason, the agency it was handed to, `requested_by` (responder name and reason, for escalations), briefing call ID and briefing transcript.
 
 This matches the specs: linked reports add a report, and escalation adds an assignment.
 
@@ -45,14 +45,15 @@ The agent sees this list only at call start. That is enough because callers come
 Alternative: the server matches by location string after the report. Rejected because the caller should confirm, and the agent's question is visible in the demo.
 
 **4. Tools, all handled on the server.**
-- **Intake:** `report_incident(incident_type, agency, location, summary, injuries, callback_number?, same_incident_id?)`.
-  - `incident_type` is one of flood, fire, medical, crime, traffic, other. `agency` is the first agency per the spec mapping.
+- **Intake:** `report_incident(incident_type, location, summary, injuries, same_incident_id?)`.
+  - `incident_type` is one of flood, fire, medical, crime, traffic, other. There is no `agency` argument: every new incident goes to police, and only a responder brings in the rescue center (decided 28 Nov 2026, so the officer decides and not the caller's wording).
   - With `same_incident_id`, the report is linked: details are merged (the new summary and injuries replace the old ones, the location is kept) and nothing new is dispatched.
-  - A repeated call on the same caller call updates that call's report instead of adding another.
+  - A repeated call on the same caller call updates that call's report instead of adding another. If that caller created the incident, a new location replaces the old one (a correction after the read-back) and is relayed to any briefing in progress. A linked caller cannot change the location.
 - **Briefing:**
-  - `record_response(decision, eta_minutes?, reason?)`, where `decision` is accept or decline.
-  - `request_agency(agency, reason)`. It dispatches that agency with `requested_by` set, unless that agency already has an assignment. The output tells the agent which case happened, so it can answer as the spec says.
-- **Handling:** on `response.function_call_arguments.done`, the server validates the arguments with pydantic, applies them, sends `conversation.item.create` with a `function_call_output`, then `response.create`. The `report_incident` output tells the agent whether the incident is new, linked or no_unit, and the agency, so it says the right thing to the caller.
+  - `record_response(decision, eta_minutes?, reason?)`, where `decision` is accept or decline. Any other value is refused and nothing is recorded, so an unclear answer never reaches callers as a decline. Arrival minutes are read from `5`, `5.0` or "5 minutes".
+  - `request_agency(agency, reason, hand_over)`. It dispatches that agency with `requested_by` set, unless that agency already has an assignment. With `hand_over`, the requesting assignment becomes `handed_over` with `handed_to` set, so it never rings again and no decline reaches callers. A responder who requests an agency and hangs up without deciding is handed over the same way, but only while that agency is ringing, in briefing or accepted: otherwise the responder is rung again, so the incident is never left with nobody. Handing over to one's own agency is refused. The output tells the agent which case happened, so it can answer as the spec says.
+  - A linked report's output names each accepted agency, its responder and the minutes left (arrival minutes minus minutes since `accepted_at`), so the second caller hears that a unit is on the way without anyone being rung.
+- **Handling:** on `response.function_call_arguments.done`, the server validates the arguments with pydantic, applies them, sends `conversation.item.create` with a `function_call_output`, then `response.create`. The `report_incident` output tells the agent whether the incident is new, linked or no_unit, and the agency, so it says the right thing to the caller. For a new incident the output asks the agent to read back what happened and where in the same sentence: that is the only read-back of the call.
 
 **5. System messages for updates into live conversations.**
 Two cases:
@@ -72,11 +73,11 @@ Alternative: WebSocket. Rejected because pages never send on it: answers go thro
 
 Event contract. Each SSE message is one unnamed `data:` line of JSON with a `type` field.
 
-- **Incident JSON.** `{id: "INC-1", type, location, summary, injuries, callback_numbers: [], created_at, updated_at, reports, assignments}`.
+- **Incident JSON.** `{id: "INC-1", type, location, summary, injuries, created_at, updated_at, reports, assignments}`.
   - A report is `{call_id, reported_at, connected, transcript}`.
-  - An assignment is `{agency, status, responder, eta_minutes, reason, requested_by, dispatched_at, transcript}`. `requested_by` is null or `{name, agency, reason}`.
+  - An assignment is `{agency, status, responder, eta_minutes, accepted_at, reason, handed_to, requested_by, dispatched_at, transcript}`. `requested_by` is null or `{name, agency, reason}`.
   - A transcript line is `{role: "caller" | "agent" | "responder", text, item_id}`.
-  - Timestamps are ISO 8601 UTC. `status` is one of ringing, in_briefing, accepted, declined, unanswered, no_unit.
+  - Timestamps are ISO 8601 UTC. `status` is one of ringing, in_briefing, accepted, declined, handed_over, unanswered, no_unit.
 - **Dashboard stream.**
   1. `{type: "snapshot", incidents: [...], responders: [...]}`.
   2. Then `{type: "incident", incident}` and `{type: "duty", responders: [{name, agency}]}`.
@@ -127,7 +128,7 @@ Pages are checked by hand.
 - [The SDK hides the `Location` header] → Call `/v1/realtime/calls` with httpx directly (multipart `sdp` and `session`). Decided in task 1.2.
 - [A sideband cannot attach to WebRTC calls] → The browser-forwarding fallback from decision 1, about one extra task. Decided in task 1.2 before anything else is built.
 - [The agent links a report that is not the same incident, or misses a match] → It must ask the caller to confirm. Rehearse both scenarios in task 6.2.
-- [The agent calls `request_agency` when the responder was only thinking aloud] → The instructions say to confirm the agency first. A duplicate request is harmless because of the already-dispatched rule.
+- [The agent calls `request_agency` when the responder was only thinking aloud] → Speed wins: the agent requests it straight away, without asking the responder to confirm, and says which agency it alerted, so the responder can correct it at once. A duplicate request is harmless because of the already-dispatched rule, and the dashboard shows who asked and their words.
 - [Safari suspends the officer tab when the screen locks] → Wake lock, keep the page in the foreground, and EventSource reconnects.
 - [Caller laptop and responder phones hear each other on stage] → Earphones on the responder phones.
 - [The tunnel URL is public and anyone with it could start billed calls] → The URL is random. Run the tunnel only for rehearsal and the demo.

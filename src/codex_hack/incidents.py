@@ -9,11 +9,15 @@ Agency = Literal["police", "rescue"]
 AGENCIES: tuple[Agency, ...] = ("police", "rescue")
 AGENCY_LABELS = {"police": "Police (191)", "rescue": "Rescue center (199)"}
 INCIDENT_TYPES = ("flood", "fire", "medical", "crime", "traffic", "other")
-FINAL_STATUSES = {"accepted", "declined", "unanswered", "no_unit"}
+FINAL_STATUSES = {"accepted", "declined", "handed_over", "unanswered", "no_unit"}
 
 
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def minutes_since(timestamp: str) -> int:
+    return max(0, int((datetime.now(UTC) - datetime.fromisoformat(timestamp)).total_seconds() // 60))
 
 
 @dataclass
@@ -38,11 +42,13 @@ class Report:
 @dataclass
 class Assignment:
     agency: str
-    status: str  # ringing | in_briefing | accepted | declined | unanswered | no_unit
+    status: str  # ringing | in_briefing | accepted | declined | handed_over | unanswered | no_unit
     dispatched_at: str
     responder: str | None = None
     eta_minutes: int | None = None
+    accepted_at: str | None = None
     reason: str | None = None
+    handed_to: str | None = None  # agency this responder passed the incident to
     requested_by: dict | None = None  # {name, agency, reason}
     briefing_call_id: str | None = None
     transcript: list[Line] = field(default_factory=list)
@@ -57,7 +63,6 @@ class Incident:
     injuries: str
     created_at: str
     updated_at: str
-    callback_numbers: list[str] = field(default_factory=list)
     reports: list[Report] = field(default_factory=list)
     assignments: list[Assignment] = field(default_factory=list)
 
@@ -162,14 +167,13 @@ class IncidentStore:
 
     def create(
         self, *, call_id: str, type: str, location: str, summary: str, injuries: str,
-        callback_number: str | None = None, caller_name: str | None = None,
+        caller_name: str | None = None,
     ) -> Incident:
         self._counter += 1
         ts = now()
         incident = Incident(
             id=f"INC-{self._counter}", type=type, location=location, summary=summary,
             injuries=injuries, created_at=ts, updated_at=ts,
-            callback_numbers=[callback_number] if callback_number else [],
         )
         self.incidents[incident.id] = incident
         self._attach_report(incident, call_id, summary=summary, injuries=injuries, caller_name=caller_name)
@@ -177,7 +181,7 @@ class IncidentStore:
 
     def update_details(
         self, incident_id: str, *, summary: str | None = None, injuries: str | None = None,
-        callback_number: str | None = None, location: str | None = None,
+        location: str | None = None,
     ) -> Incident:
         incident = self.incidents[incident_id]
         if summary:
@@ -186,13 +190,11 @@ class IncidentStore:
             incident.injuries = injuries
         if location:
             incident.location = location
-        if callback_number and callback_number not in incident.callback_numbers:
-            incident.callback_numbers.append(callback_number)
         return self._changed(incident)
 
     def link_report(
         self, incident_id: str, *, call_id: str, summary: str, injuries: str,
-        callback_number: str | None = None, caller_name: str | None = None,
+        caller_name: str | None = None,
     ) -> Incident:
         """Add a further report to an open incident. The location stays as first reported.
 
@@ -204,18 +206,17 @@ class IncidentStore:
             self._set_report_details(existing, summary=summary, injuries=injuries, caller_name=caller_name)
         else:
             self._attach_report(incident, call_id, summary=summary, injuries=injuries, caller_name=caller_name)
-        return self.update_details(
-            incident_id, summary=summary, injuries=injuries, callback_number=callback_number
-        )
+        return self.update_details(incident_id, summary=summary, injuries=injuries)
 
     def update_report(
         self, call_id: str, *, summary: str | None = None, injuries: str | None = None,
-        callback_number: str | None = None, caller_name: str | None = None,
+        caller_name: str | None = None,
     ) -> Incident:
-        """The same caller reported again (to add a name, a callback number or new facts)."""
+        """The same caller reported again (to add their name or new facts). Only that caller's own report
+        changes here; the server decides separately what reaches the incident summary (update_details)."""
         incident, report = self.report_for_call(call_id)
         self._set_report_details(report, summary=summary, injuries=injuries, caller_name=caller_name)
-        return self.update_details(incident.id, summary=summary, injuries=injuries, callback_number=callback_number)
+        return self._changed(incident)
 
     def append_line(self, call_id: str, role: str, text: str, item_id: str) -> None:
         found = self.incident_for_call(call_id)

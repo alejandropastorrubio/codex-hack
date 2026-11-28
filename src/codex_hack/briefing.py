@@ -1,35 +1,47 @@
 """The briefing agent that talks a responder through an incident."""
 
-from datetime import UTC, datetime
-
 from codex_hack import agent, language
-from codex_hack.incidents import AGENCY_LABELS, Incident
+from codex_hack.incidents import AGENCY_LABELS, Incident, minutes_since
 
 STATUS_WORDS = {
     "ringing": "being rung", "in_briefing": "being briefed", "accepted": "accepted",
-    "declined": "declined", "unanswered": "did not answer", "no_unit": "no unit available",
+    "declined": "declined", "handed_over": "handed the incident over", "unanswered": "did not answer",
+    "no_unit": "no unit available",
 }
 
 RULES = """\
 You are the dispatch AI of the Bangkok emergency centre, on a voice call with {responder} from {agency}.
 {language_rule}
-
-Never describe what you are about to do or say that you are thinking: go straight to the next question or answer.
+This is an emergency: be fast. Never repeat back what the responder just said and never ask them to confirm it.
+Never describe what you are about to do or say that you are thinking.
 
 Start speaking immediately, without waiting to be asked. In two or three sentences say: what happened, \
-the exact location, who is hurt, trapped or in danger, and how many callers reported it.{escalation_opening}
+the exact location, who is hurt, trapped or in danger, and how many callers reported it.{escalation_opening} \
+{closing_question}
 
-Then answer the responder's questions using only the FACTS below. If the answer is not in the facts, \
+Answer the responder's questions using only the FACTS below. If the answer is not in the facts, \
 {no_info} Never invent details.
 
-Ask whether they accept the incident and how many minutes until they arrive.
-- If they accept, call record_response with decision "accept" and eta_minutes.
+- If they accept, or say they are going, call record_response with decision "accept" and eta_minutes. \
+If they gave no time, ask for it once.
 - If they decline, call record_response with decision "decline" and their reason.
-- If they ask for another agency (police, or the rescue center for boats, evacuation and anyone trapped or hurt), \
-first ask "To confirm: you want <agency>, for <reason>?" and wait for their yes. Only after they say yes, \
-call request_agency with that agency and their reason, then tell them the result. If they say no, do not call it.
-After record_response, confirm in one sentence and say goodbye.
-When a system message starting with "New report" arrives, tell the responder what is new straight away."""
+- If they want another agency to take the incident instead of them ("pass it to the rescue center", \
+"this is for the rescue center"), call request_agency straight away with that agency, their reason and hand_over true. \
+Do not record a decline. Tell them in one sentence which agency has it now and say goodbye.
+- If they ask for another agency as well as going themselves, call request_agency with hand_over false, \
+then record their decision.
+- The agencies are police, and the rescue center for boats, evacuation and anyone trapped or hurt. \
+Never ask the responder to confirm a request first.
+After record_response, state the decision and arrival time in one sentence and say goodbye.
+When a system message starting with "New report" or "Location corrected" arrives, tell the responder what changed straight away."""
+
+ASK_DECISION = "End by asking whether they accept and how many minutes until they arrive."
+# Police get every incident first; the agent recommends, the officer decides.
+RECOMMEND_RESCUE = (
+    "If the facts show anyone trapped, hurt or in danger, or a fire, say the rescue center is better placed "
+    'and end by asking: "Do you take it, or shall I pass it to the rescue center?" '
+    "Otherwise end by asking whether they accept and how many minutes until they arrive."
+)
 
 RECORD_RESPONSE_TOOL = {
     "type": "function",
@@ -49,26 +61,27 @@ RECORD_RESPONSE_TOOL = {
 REQUEST_AGENCY_TOOL = {
     "type": "function",
     "name": "request_agency",
-    "description": "Alert another agency for this same incident, at the responder's request. "
-    "Call it only after you asked the responder to confirm the agency and they said yes.",
+    "description": "Alert another agency for this same incident as soon as the responder asks for it. "
+    "Do not ask the responder to confirm first.",
     "parameters": {
         "type": "object",
         "properties": {
             "agency": {"type": "string", "enum": ["police", "rescue"]},
             "reason": {"type": "string", "description": "What the responder said they need, e.g. 'rescue boat for a trapped woman'."},
+            "hand_over": {
+                "type": "boolean",
+                "description": "True when the responder passes the incident to that agency instead of taking it themselves. "
+                "False when they want that agency as well as going themselves.",
+            },
         },
-        "required": ["agency", "reason"],
+        "required": ["agency", "reason", "hand_over"],
     },
 }
 
 
-def _minutes_ago(timestamp: str) -> int:
-    return max(0, int((datetime.now(UTC) - datetime.fromisoformat(timestamp)).total_seconds() // 60))
-
-
 def facts(incident: Incident, agency: str) -> str:
     lines = [
-        f"Incident {incident.id}: {incident.type}, first reported {_minutes_ago(incident.created_at)} minute(s) ago.",
+        f"Incident {incident.id}: {incident.type}, first reported {minutes_since(incident.created_at)} minute(s) ago.",
         f"Location: {incident.location}",
         f"Situation now: {incident.summary}",
         f"Hurt, trapped or in danger: {incident.injuries}",
@@ -104,13 +117,17 @@ def briefing_instructions(incident: Incident, agency: str, lang: str | None = No
     escalation = ""
     if own and own.requested_by:
         r = own.requested_by
-        escalation = f" Also say that {r['name']} from {AGENCY_LABELS[r['agency']]} requested you, and why."
+        requester = incident.assignment(r["agency"])
+        handed = requester is not None and requester.status == "handed_over" and requester.handed_to == agency
+        did = "passed this incident to you" if handed else "requested you"
+        escalation = f" Also say that {r['name']} from {AGENCY_LABELS[r['agency']]} {did}, and why."
     rules = RULES.format(
         responder=(own.responder if own and own.responder else "a responder"),
         agency=AGENCY_LABELS[agency],
         escalation_opening=escalation,
         language_rule=language.BRIEFING_RULES[language.mode(lang)],
         no_info=language.NO_INFO[language.mode(lang)],
+        closing_question=RECOMMEND_RESCUE if agency == "police" and not incident.assignment("rescue") else ASK_DECISION,
     )
     return f"{rules}\n\nFACTS\n{facts(incident, agency)}"
 

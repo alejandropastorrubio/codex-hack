@@ -7,33 +7,33 @@ Turns emergency calls into structured incidents routed to the right agency, merg
 ## ADDED Requirements
 
 ### Requirement: Agent creates an incident during the call
-The intake agent SHALL create an incident once it knows what happened, where, and whether anyone is hurt. The incident SHALL hold the incident type, location, a one-sentence summary, injuries, callback numbers given, and the time of each report.
+The intake agent SHALL create an incident once it knows what happened, where, and whether anyone is hurt. The incident SHALL hold the incident type, location, a one-sentence summary, injuries, and the time of each report. When the caller who created the incident corrects the location, the system SHALL update it and SHALL tell any responder being briefed.
 
 #### Scenario: Flood reported with full details
 - **WHEN** the caller reports the road at Asok junction flooded knee-high, with cars stalling and nobody hurt
 - **THEN** an incident is created with type flood, the Asok junction location and no injuries
 
+#### Scenario: Caller corrects the location after the read-back
+- **WHEN** the agent reads back "Asok junction" and the caller who reported it says it is Asok Montri Road at soi 21
+- **THEN** the incident's location becomes Asok Montri Road at soi 21, no new incident is created, and a responder in a briefing hears the corrected location
+
 #### Scenario: Details still missing
 - **WHEN** the caller has said what happened but not where
 - **THEN** no incident is created yet and the agent asks for the location
 
-### Requirement: Agent selects the first responding agency
-The system SHALL dispatch each new incident to exactly one agency first: the rescue center (199) for anyone trapped, hurt or needing evacuation, and for fires; police (191) for crime, traffic accidents, flooding where nobody is in danger, and anything else. There are two agencies: police and the rescue center. Other agencies join only through escalation.
+### Requirement: Every new incident goes to police first
+The system SHALL dispatch each new incident to police (191) first, whatever the caller describes. Neither the caller nor the intake agent chooses the agency. The rescue center (199) joins only when a responder asks for it. There are two agencies: police and the rescue center.
 
 #### Scenario: Flooded road
 - **WHEN** the caller reports a flooded road with stalled cars and nobody trapped
-- **THEN** the incident is dispatched to police first
+- **THEN** the incident is dispatched to police
 
 #### Scenario: Person trapped
 - **WHEN** the first caller already reports a person trapped in a car in rising water
-- **THEN** the incident is dispatched to the rescue center first
-
-#### Scenario: Medical emergency
-- **WHEN** the caller reports a person who collapsed and is not breathing
-- **THEN** the incident is dispatched to the rescue center first
+- **THEN** the incident is dispatched to police, and the rescue center is not rung until police asks for it
 
 ### Requirement: Repeat report is linked to the open incident
-When a caller describes an incident that matches an open incident by place and kind, the agent SHALL ask the caller to confirm it is the same one. If confirmed, the system SHALL add the call as a further report on that incident, update its details, and SHALL NOT dispatch it again.
+When a caller describes an incident that matches an open incident by place and kind, the agent SHALL ask the caller to confirm it is the same one. That question SHALL be the only confirmation the caller is asked. If confirmed, the system SHALL add the call as a further report on that incident, update its details, and SHALL NOT dispatch it again.
 
 #### Scenario: Second witness of the same flood
 - **WHEN** a flood incident at Asok junction is open and a second caller reports the water rising fast at Asok with an elderly woman stuck in her car
@@ -44,15 +44,19 @@ When a caller describes an incident that matches an open incident by place and k
 - **THEN** a new incident is created and dispatched on its own
 
 ### Requirement: Caller is told help is being alerted
-After the report is recorded, the agent SHALL tell the caller which agency is handling it and keep the call open.
+After the report is recorded, the agent SHALL tell the caller which agency is handling it and keep the call open. For a linked report, when an agency has accepted, the agent SHALL say who is on the way and the time left on the arrival time they gave, counted from when they accepted. For a new incident, this message SHALL be the agent's single read-back of what happened and the location.
 
 #### Scenario: Responders on duty
 - **WHEN** a new incident is created and at least one responder of its agency is on duty
-- **THEN** the agent tells the caller that agency is being alerted and asks them to stay on the line
+- **THEN** the agent says, in one or two sentences, what happened and where, that the agency is being alerted, and asks the caller to stay on the line
 
 #### Scenario: Linked report
-- **WHEN** a report is linked to an incident that responders are already handling
-- **THEN** the agent tells the caller that help is already being arranged and that their details were passed on
+- **WHEN** a report is linked to an incident whose agencies are ringing or in a briefing
+- **THEN** the agent tells the caller that help is already being arranged and that their details were passed on, without reading the location back again
+
+#### Scenario: Linked report while a unit is on the way
+- **WHEN** the rescue center accepted the Asok junction flood with 5 minutes two minutes ago, and a second caller confirms they are calling about it
+- **THEN** no agency is rung, and the agent tells the caller the rescue center responder is already on the way and should arrive in about 3 minutes, without reading the location back
 
 #### Scenario: No responder on duty
 - **WHEN** a new incident is created and no responder of its agency is on duty

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Literal
 from urllib.parse import quote
@@ -17,22 +18,23 @@ from codex_hack import agent
 from codex_hack.briefing import briefing_session_config
 from codex_hack.dispatch import Dispatcher
 from codex_hack.events import Broadcaster
-from codex_hack.incidents import AGENCIES, AGENCY_LABELS, Assignment, Incident, IncidentStore, NotRinging
+from codex_hack.incidents import (
+    AGENCIES, AGENCY_LABELS, Assignment, Incident, IncidentStore, NotRinging, minutes_since, now,
+)
 from codex_hack.sideband import CallSession, Connect
 
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 SETUP_FAILED = {"error": "The voice service could not set up the call."}
+FIRST_AGENCY = "police"
 
 log = logging.getLogger("codex_hack")
 
 
 class IncidentReport(BaseModel):
     incident_type: Literal["flood", "fire", "medical", "crime", "traffic", "other"] = "other"
-    agency: Literal["police", "rescue"]
     location: str
     summary: str
     injuries: str = "unknown"
-    callback_number: str | None = None
     caller_name: str | None = None
     same_incident_id: str | None = None
 
@@ -46,6 +48,36 @@ def _header_safe(text: str) -> str:
     """HTTP headers are Latin-1 only. Thai text is percent-encoded; web/voice.js decodes it.
     Plain ASCII (the English greeting) is sent unchanged."""
     return text if text.isascii() else quote(text, safe=" .,:;!?'\"()-")
+
+
+def whole_minutes(value) -> int | None:
+    """Minutes from 5, 5.0, "5" or "5 minutes". None when there is no number above zero."""
+    if value is None or isinstance(value, bool):
+        return None
+    found = re.search(r"\d+(?:\.\d+)?", str(value))
+    minutes = round(float(found.group())) if found else 0
+    return minutes if minutes > 0 else None
+
+
+def says_nobody(injuries: str | None) -> bool:
+    """True when a caller reported no one hurt, or did not know."""
+    return (injuries or "").strip().lower().rstrip(".") in {"", "none", "no", "nobody", "no one", "unknown", "not known"}
+
+
+def on_the_way(incident: Incident) -> str | None:
+    """For a repeat caller: who accepted, and the time left on the arrival time they gave."""
+    parts = []
+    for a in incident.assignments:
+        if a.status != "accepted":
+            continue
+        who = f"{a.responder} from {AGENCY_LABELS[a.agency]}" if a.responder else AGENCY_LABELS[a.agency]
+        if a.eta_minutes is None or not a.accepted_at:
+            parts.append(f"{who} is already on the way")
+            continue
+        left = a.eta_minutes - minutes_since(a.accepted_at)
+        when = f"should arrive in about {left} minute{'' if left == 1 else 's'}" if left > 0 else "should be arriving about now"
+        parts.append(f"{who} is already on the way and {when}")
+    return "; ".join(parts) or None
 
 
 def create_app(
@@ -70,17 +102,23 @@ def create_app(
 
     # Relays into live conversations
 
+    async def tell(session: CallSession, text: str) -> None:
+        try:
+            await session.send_system(text)
+        except Exception:  # noqa: BLE001  one dead socket must not fail the tool or skip the other listeners
+            log.exception("relay to %s failed", session.call_id[-6:])
+
     async def tell_callers(incident: Incident, text: str) -> None:
         for report in incident.reports:
             session = sessions.get(report.call_id)
             if report.connected and session:
-                await session.send_system(text)
+                await tell(session, text)
 
     async def tell_briefings(incident: Incident, text: str) -> None:
         for assignment in incident.assignments:
             session = sessions.get(assignment.briefing_call_id or "")
             if assignment.status == "in_briefing" and session:
-                await session.send_system(text)
+                await tell(session, text)
 
     async def on_unanswered(incident: Incident, assignment: Assignment) -> None:
         await tell_callers(
@@ -102,50 +140,88 @@ def create_app(
             report = IncidentReport(**args)
         except ValidationError as exc:
             return {"error": f"Invalid arguments: {exc.errors()[0]['msg']}. Fix them and call again."}
-        details = {"summary": report.summary, "injuries": report.injuries, "callback_number": report.callback_number,
-                   "caller_name": (report.caller_name or "").strip()[:60] or None}
+        details = {"summary": report.summary, "injuries": report.injuries}
+        caller_name = (report.caller_name or "").strip()[:60] or None
 
         existing = store.report_for_call(call_id)
         if existing:
-            incident = store.update_report(call_id, **details)
+            incident = existing[0]
+            # The caller's own report always keeps what they said, and their name once they give it.
+            store.update_report(call_id, summary=report.summary, injuries=report.injuries, caller_name=caller_name)
+            # Only the caller who created the incident can correct where it is.
+            created_it = incident.reports[0].call_id == call_id
+            new = report.location.strip()
+            moved = new if created_it and new.casefold() != incident.location.casefold() else None
+            # An earlier caller must not overwrite what a later caller reported, and "none" or "unknown"
+            # never erases a person already reported in danger.
+            if incident.reports[-1].call_id != call_id:
+                details["summary"] = None
+            if says_nobody(report.injuries) and not says_nobody(incident.injuries):
+                details["injuries"] = None
+            incident = store.update_details(incident.id, location=moved, **details)
+            if moved:
+                await tell_briefings(incident, f"Location corrected by the caller: {moved}. Tell the responder now.")
             return {"status": "updated", "incident_id": incident.id,
-                    "instruction": "Details added. Carry on with the caller."}
+                    "instruction": "Recorded. Acknowledge in a few words without reading anything back."}
 
-        target = store.get(report.same_incident_id or "")
+        wanted = (report.same_incident_id or "").strip().upper()
+        target = store.get(wanted)
+        if wanted and not target:
+            # Creating a second incident here would ring police again for the same flood.
+            known = ", ".join(i.id for i in store.open_incidents()) or "none"
+            return {"error": f"There is no incident {wanted}. Open incidents: {known}. Use one of those ids, "
+                    "or leave same_incident_id out if this is a new incident."}
         if target:
-            incident = store.link_report(target.id, call_id=call_id, **details)
+            if says_nobody(report.injuries) and not says_nobody(target.injuries):
+                details["injuries"] = target.injuries  # keep the person already reported in danger
+            incident = store.link_report(target.id, call_id=call_id, caller_name=caller_name, **details)
             await tell_briefings(
                 incident,
                 f"New report from another caller: {report.summary} Hurt or trapped: {report.injuries}. "
                 "Tell the responder now.",
             )
+            coming = on_the_way(incident)
+            instruction = (
+                f"Tell the caller {coming}, and that their details were added to the incident."
+                if coming else
+                "Tell the caller help is already being arranged for this incident and their details were passed on."
+            )
             return {
                 "status": "linked", "incident_id": incident.id,
                 "agencies": [{"agency": AGENCY_LABELS[a.agency], "status": a.status} for a in incident.assignments],
-                "instruction": "Tell the caller help is already being arranged for this incident and their "
-                "details were passed on. Ask them to stay on the line.",
+                "instruction": f"{instruction} Ask them to stay on the line. Do not read the location back.",
             }
 
-        incident = store.create(call_id=call_id, type=report.incident_type, location=report.location, **details)
-        assignment, _ = dispatcher.dispatch(incident.id, report.agency)
-        label = AGENCY_LABELS[report.agency]
+        incident = store.create(call_id=call_id, type=report.incident_type, location=report.location,
+                              caller_name=caller_name, **details)
+        # Every new incident goes to police first; only a responder brings in the rescue center.
+        assignment, _ = dispatcher.dispatch(incident.id, FIRST_AGENCY)
+        label = AGENCY_LABELS[FIRST_AGENCY]
+        read_back = f"In one or two sentences, read back the {report.incident_type} at {incident.location}"
         if assignment.status == "no_unit":
             return {"status": "no_unit", "incident_id": incident.id, "agency": label,
-                    "instruction": "No unit is on duty. Tell the caller a dispatcher will follow up, "
-                    "and ask them to stay on the line."}
+                    "instruction": f"{read_back}, say no unit is on duty and a dispatcher will follow up, "
+                    "and ask the caller to stay on the line."}
         return {"status": "dispatched", "incident_id": incident.id, "agency": label,
-                "responders_on_duty": broadcaster.on_duty(report.agency),
-                "instruction": f"Tell the caller {label} is being alerted and ask them to stay on the line. "
+                "responders_on_duty": broadcaster.on_duty(FIRST_AGENCY),
+                "instruction": f"{read_back}, say {label} is being alerted, and ask the caller to stay on the line. "
                 "Nobody has accepted yet: do not say anyone is on the way."}
 
     async def record_response(call_id: str, args: dict) -> dict:
         incident, agency = store.incident_for_call(call_id)
         label = AGENCY_LABELS[agency]
         assignment = incident.assignment(agency)
-        if args.get("decision") == "accept":
-            eta = args.get("eta_minutes")
-            eta = int(eta) if isinstance(eta, (int, float, str)) and str(eta).isdigit() else None
-            store.update_assignment(incident.id, agency, status="accepted", eta_minutes=eta)
+        if assignment.status == "handed_over":
+            return {"recorded": False, "instruction": f"This responder already passed the incident to "
+                    f"{AGENCY_LABELS[assignment.handed_to]}. Say goodbye."}
+        decision = str(args.get("decision") or "").strip().lower()
+        if decision not in {"accept", "decline"}:
+            # Anything unclear must not be stored, least of all as a decline that callers then hear.
+            return {"recorded": False, "error": "decision must be accept or decline.",
+                    "instruction": "Ask the responder whether they accept or decline."}
+        if decision == "accept":
+            eta = whole_minutes(args.get("eta_minutes"))
+            store.update_assignment(incident.id, agency, status="accepted", eta_minutes=eta, accepted_at=now())
             about = f" and will arrive in about {eta} minutes" if eta else ""
             await tell_callers(incident, f"Dispatch update: {label} accepted. {assignment.responder} is on the way{about}. "
                                "Tell the caller now.")
@@ -153,26 +229,42 @@ def create_app(
             store.update_assignment(incident.id, agency, status="declined", reason=args.get("reason") or None)
             await tell_callers(incident, f"Dispatch update: {label} could not take it. A dispatcher is arranging "
                                "another unit. Tell the caller now.")
-        return {"recorded": True, "decision": args.get("decision"),
-                "instruction": "Confirm in one sentence and say goodbye."}
+        return {"recorded": True, "decision": decision,
+                "instruction": "In one sentence, state the decision and arrival time, then say goodbye."}
 
     async def request_agency(call_id: str, args: dict) -> dict:
         incident, from_agency = store.incident_for_call(call_id)
         target = args.get("agency")
         if target not in AGENCIES:
             return {"error": "agency must be police or rescue."}
+        hand_over = args.get("hand_over") in (True, "true", "True")
+        if hand_over and target == from_agency:
+            return {"error": "That is the responder's own agency. Record their decision with record_response."}
+        label = AGENCY_LABELS[target]
         existing = incident.assignment(target)
         if existing:
-            return {"already_dispatched": True, "agency": AGENCY_LABELS[target], "status": existing.status,
+            # Passing the incident only makes sense to an agency that can still take it.
+            if hand_over and existing.status not in {"declined", "unanswered", "no_unit", "handed_over"}:
+                store.update_assignment(incident.id, from_agency, status="handed_over", handed_to=target)
+                return {"already_dispatched": True, "handed_over": True, "agency": label, "status": existing.status,
+                        "instruction": f"Tell the responder {label} is already on it and has the incident now, "
+                        "then say goodbye."}
+            return {"already_dispatched": True, "agency": label, "status": existing.status,
                     "responder": existing.responder, "eta_minutes": existing.eta_minutes,
                     "instruction": "Tell the responder this agency is already on it, with its status."}
         requested_by = {"name": incident.assignment(from_agency).responder, "agency": from_agency,
                         "reason": args.get("reason") or ""}
         assignment, _ = dispatcher.dispatch(incident.id, target, requested_by)
-        return {"dispatched": assignment.status == "ringing", "agency": AGENCY_LABELS[target],
-                "status": assignment.status,
-                "instruction": "Tell the responder the agency is being alerted." if assignment.status == "ringing"
-                else "Tell the responder no unit of that agency is on duty right now."}
+        if assignment.status != "ringing":
+            return {"dispatched": False, "agency": label, "status": assignment.status,
+                    "instruction": "Tell the responder no unit of that agency is on duty right now."}
+        if hand_over:
+            store.update_assignment(incident.id, from_agency, status="handed_over", handed_to=target)
+            return {"dispatched": True, "handed_over": True, "agency": label, "status": assignment.status,
+                    "instruction": f"Tell the responder {label} is being alerted and has the incident now, "
+                    "then say goodbye."}
+        return {"dispatched": True, "agency": label, "status": assignment.status,
+                "instruction": "Tell the responder the agency is being alerted."}
 
     # Sessions
 
@@ -180,7 +272,14 @@ def create_app(
         sessions.pop(call_id, None)
         found = store.incident_for_call(call_id)
         if found and found[1] and found[0].assignment(found[1]).status == "in_briefing":
-            dispatcher.release(found[0].id, found[1])  # hung up before deciding: ring again
+            incident, agency = found
+            asked = next((a for a in incident.assignments
+                          if a.requested_by and a.requested_by.get("agency") == agency), None)
+            # Asked for another agency and left undecided: a handover, but only if that agency can still take it.
+            if asked and asked.status in {"ringing", "in_briefing", "accepted"}:
+                store.update_assignment(incident.id, agency, status="handed_over", handed_to=asked.agency)
+            else:
+                dispatcher.release(incident.id, agency)  # hung up before deciding: ring again
         store.mark_disconnected(call_id)
 
     def start_session(call_id: str, input_role: str, tools: dict) -> None:
@@ -284,9 +383,13 @@ def create_app(
             dispatcher.release(incident, agency)
             return JSONResponse(SETUP_FAILED, status_code=502)
         call_id = _call_id(answer)
-        if call_id:
-            store.register_briefing(incident, agency, call_id)
-            start_session(call_id, "responder", briefing_tools)
+        if not call_id:
+            # Without the call id there is no sideband: the briefing could not record anything.
+            log.error("no call id in the briefing call setup response")
+            dispatcher.release(incident, agency)
+            return JSONResponse(SETUP_FAILED, status_code=502)
+        store.register_briefing(incident, agency, call_id)
+        start_session(call_id, "responder", briefing_tools)
         return Response(content=answer.text, media_type="application/sdp")
 
     return app

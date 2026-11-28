@@ -238,7 +238,7 @@ function setState(state) {
   ui.hangup.hidden = !live;
   ui.mute.disabled = !live;
   for (const seg of ui.segments) seg.disabled = live;
-  if (!live) ui.mute.setAttribute("aria-pressed", "false");
+  if (!live) { ui.mute.setAttribute("aria-pressed", "false"); holdScreen(false); }
   clearInterval(timerId);
   if (state !== "connecting") stopRingback();
 
@@ -264,10 +264,22 @@ function onState(state) {
   setState(state);
 }
 
+// Keep the screen on during a call: a phone that locks stops sending the microphone.
+let wakeLock = null;
+async function holdScreen(on) {
+  try {
+    if (on && "wakeLock" in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch (err) { console.warn("wake lock", err); }
+}
+
 function placeCall() {
   notify("");
   startedAt = 0;
   startRingback();
+  holdScreen(true);
   const lines = createTranscript(ui.transcript, { caller, agent: "Emergency Line" });
   call = startCall({
     // ?lang=en|th|both on this page picks the agent language for this call (default: server setting).

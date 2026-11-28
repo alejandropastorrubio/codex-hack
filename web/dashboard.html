@@ -108,7 +108,7 @@
   .chip { justify-self: start; font-weight: 800; font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; padding: .25rem .6rem; border-radius: 999px; white-space: nowrap; color: var(--sc); border: 1px solid color-mix(in srgb, var(--sc) 60%, transparent); background: color-mix(in srgb, var(--sc) 14%, transparent); }
   .chip.solid { background: var(--sc); color: var(--on-solid); border-color: var(--sc); }
   .st-ringing { --sc: var(--s-ringing); } .st-in_briefing { --sc: var(--s-briefing); } .st-accepted { --sc: var(--s-accepted); }
-  .st-declined { --sc: var(--s-declined); } .st-unanswered { --sc: var(--s-unanswered); } .st-no_unit { --sc: var(--s-nounit); }
+  .st-declined { --sc: var(--s-declined); } .st-handed_over { --sc: var(--s-unanswered); } .st-unanswered { --sc: var(--s-unanswered); } .st-no_unit { --sc: var(--s-nounit); }
   .chip.st-ringing { animation: pulse 1.1s ease-in-out infinite; }
   .eta { color: var(--s-accepted); font-weight: 800; }
 
@@ -192,7 +192,7 @@ const AGENCY = Object.fromEntries(AGENCIES.map((a) => [a.id, a]));
 const TYPES = { flood: "Flood", fire: "Fire", medical: "Medical", crime: "Crime", traffic: "Traffic", other: "Other" };
 const STATUS = {
   ringing: "Ringing", in_briefing: "In briefing", accepted: "Accepted",
-  declined: "Declined", unanswered: "Unanswered", no_unit: "No unit available",
+  declined: "Declined", handed_over: "Handed over", unanswered: "Unanswered", no_unit: "No unit available",
 };
 const TZ = "Asia/Bangkok";
 
@@ -277,6 +277,7 @@ function assignmentDetail(a) {
     case "in_briefing": return `${who || "Responder"} talking to dispatch AI`;
     case "accepted": return `${who}${who ? " · " : ""}${a.eta_minutes != null ? `<span class="eta">ETA ${esc(a.eta_minutes)} min</span>` : "Accepted"}`;
     case "declined": return `${who}${textOf(a.reason) ? `${who ? " · " : ""}${esc(a.reason)}` : ""}`;
+    case "handed_over": return `${who}${who ? " · " : ""}Passed to ${esc(agencyLabel(a.handed_to))}`;
     case "unanswered": return "No responder answered";
     case "no_unit": return "No responder on duty";
     default: return who;
@@ -317,7 +318,6 @@ function incidentInnerHtml(incident, view) {
   const reports = (incident.reports || []).length;
   const first = firstReportAt(incident);
   const injuries = textOf(incident.injuries);
-  const callbacks = textOf(incident.callback_numbers);
   const order = { police: 0, rescue: 1 };
   const asgs = [...(incident.assignments || [])].sort((a, b) => (ms(a.dispatched_at) ?? 0) - (ms(b.dispatched_at) ?? 0) || (order[a.agency] ?? 9) - (order[b.agency] ?? 9));
   const convs = conversations(incident);
@@ -332,7 +332,6 @@ function incidentInnerHtml(incident, view) {
       ${textOf(incident.summary) ? `<p class="summary">${esc(incident.summary)}</p>` : ""}
       <dl class="facts">
         ${injuries ? `<dt>Injuries</dt><dd>${esc(injuries)}</dd>` : ""}
-        ${callbacks ? `<dt>Callback</dt><dd class="mono">${esc(callbacks)}</dd>` : ""}
       </dl>
       <div class="asgs">${asgs.length ? asgs.map((a) => assignmentHtml(a, view.changedAgencies && view.changedAgencies.has(a.agency))).join("") : `<div class="no-lines">No agency dispatched yet.</div>`}</div>
     </div>

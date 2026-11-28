@@ -10,11 +10,11 @@ from tests.fakes import OFFER, FakeClient, FakeConnector, ev, settle
 SDP = {"Content-Type": "application/sdp"}
 
 FLOOD = {
-    "incident_type": "flood", "agency": "police", "location": "Asok junction, Sukhumvit",
-    "summary": "Road flooded knee-high, cars stalling.", "injuries": "none", "callback_number": "0812345678",
+    "incident_type": "flood", "location": "Asok junction, Sukhumvit",
+    "summary": "Road flooded knee-high, cars stalling.", "injuries": "none",
 }
 TRAPPED = {
-    "incident_type": "flood", "agency": "rescue", "location": "Asok junction",
+    "incident_type": "flood", "location": "Asok junction",
     "summary": "Water rising fast, an elderly woman is stuck in her car.",
     "injuries": "Elderly woman trapped in car", "same_incident_id": "INC-1",
 }

@@ -14,8 +14,9 @@ These decisions replace the first draft of this document (TypeScript, Twilio pho
 |---|---|---|
 | Voice channel | Citizens talk to the agent from a web page (WebRTC to OpenAI Realtime). Responders are rung on an officer web page on their own phone and briefed by voice there. No phone numbers in the demo build. | Twilio numbers for citizens, the command officer and the rescue unit |
 | Stack | Python 3.12 with uv, FastAPI, one process on the presenter's laptop, state in memory, static HTML pages in `web/`, Server-Sent Events, a cloudflared tunnel so phones can reach the laptop over HTTPS. | TypeScript/Node, Supabase, Next.js, Railway/Vercel |
-| Roles | Three roles: civilian callers, police (191) and the rescue center (199). No ambulance role. A flood with nobody in danger goes to police first; police asks the rescue center for a boat. | One command officer plus "Water Rescue 01" |
-| Human approval | A second agency is rung only when a responder asks for it during their briefing. The agent confirms the agency before acting, and the server records who asked, the reason and the time. | Separate approval UI with scoped approval records |
+| Roles | Three roles: civilian callers, police (191) and the rescue center (199). No ambulance role. Every new incident goes to police first, whatever the caller says; the police responder decides whether to pass it to the rescue center, and the briefing recommends it when someone is trapped, hurt or in danger, or there is a fire. The rescue center goes. A second caller about the same incident is told the rescue center is on the way and never reaches police (decided 28 Nov 2026). | One command officer plus "Water Rescue 01" |
+| Human approval | A second agency is rung only when a responder asks for it during their briefing. The agent rings it straight away, without asking the responder to confirm, says which agency it alerted, and the server records who asked, the reason and the time. | Separate approval UI with scoped approval records |
+| Call script | Speed first (decided 28 Nov 2026 after rehearsal). Agents never repeat answers back or ask to confirm them. The intake agent reads back what happened and where once, in the same sentence that says which agency is being alerted; a repeat caller's only confirmation is the linking question. No callback number: callers use a web page. The briefing opening ends by asking accept and arrival minutes. | Callback number, location read back for confirmation, agency confirmed before escalating |
 | Map | The dispatch dashboard (`add-officer-dispatch`) has no map. A separate police command page (`add-police-command-dashboard`, `/web/command/`) shows calls on a MapLibre map of Bangkok with a lettered survey grid, shaded by call count (decision of 28 Nov 2026). | Live MapLibre map at the centre of the dashboard; "no map in this build" |
 | Scenario | Flooding at Asok junction (Sukhumvit Road), two callers, an elderly woman stuck in her car. | Trapped people in a building near Wat Arun |
 | Recording | Police see a short clip of each call on the command page. Demo clips are synthetic voices of fictional callers. Live clips, when added, are the caller's own microphone recorded by the caller page, consenting teammates only (decision of 28 Nov 2026). | Transcripts only; Twilio call recordings |
@@ -31,13 +32,13 @@ During a flood, fragmented reports reach authorities with partial, overlapping, 
 
 The differentiator is the closed loop across humans, not a phone bot, a chatbot or a transcript on its own:
 
-1. A citizen opens the naga call page and talks to the intake agent, which collects what happened, where, who is hurt or trapped, and a callback number, and turns the call into an incident.
-2. A second citizen reports the same flood. The agent asks whether it is the incident already reported; on yes, the call is added as a second report and the incident's details are updated, without dispatching again.
-3. The first agency's on-duty responder (police for a flood with nobody trapped) gets a ring on the officer page on their phone. A briefing agent tells them, by voice, what both callers reported.
-4. The police responder asks the rescue center for a boat. The agent confirms, the request is recorded, and the rescue center responder's phone rings with a briefing that says who asked and why.
-5. The rescue center responder accepts with an arrival time. Callers still on the line hear it, and the dashboard shows every step with the people and times involved.
+1. A citizen opens the naga call page and talks to the intake agent, which collects what happened, where, who is hurt or trapped and the caller's name, and turns the call into an incident.
+2. The on-duty police responder (every incident goes to police first) gets a ring on the officer page on their phone. A briefing agent tells them, by voice, what the caller reported.
+3. The police responder passes the incident to the rescue center. The agent rings it straight away, the handover is recorded, and the rescue center responder's phone rings with a briefing that says who passed it on and why.
+4. The rescue center responder accepts with an arrival time. A caller still on the line hears it.
+5. A second citizen reports the same flood. The agent asks whether it is the incident already reported; on yes, the call is added as a second report, nobody is rung, and the caller hears that the rescue center is already on the way and how many minutes are left. The dashboard shows every step with the people and times involved.
 
-**What success looks like:** two live caller conversations; one correctly linked incident; one live police briefing; one recorded, human-requested escalation to the rescue center; one acceptance with an arrival time on the live dashboard. No app installation for anyone. No hardcoded final answer or manually toggled status passed off as live AI.
+**What success looks like:** two live caller conversations; one correctly linked incident; one live police briefing; one recorded, human-requested handover to the rescue center; one acceptance with an arrival time on the live dashboard; one repeat caller told a unit is on the way without reaching police. No app installation for anyone. No hardcoded final answer or manually toggled status passed off as live AI.
 
 **Non-goals:** replacing official emergency numbers, automated dispatch without human decisions, emergency medical diagnosis, certified flood prediction, nationwide production deployment, routing through floodwater, proving that lives were saved, or integrating with live public-safety systems in this hackathon. This is a controlled simulation with consenting teammates and fictional victims. Never call emergency numbers or real third-party responders. In the demo the intake agent answers as a Bangkok emergency line because the scenario simulates one; the product must not be advertised to the public as an emergency service, and the pitch and README say it is a simulation.
 
@@ -59,10 +60,10 @@ Setting: Asok junction, where Sukhumvit Road crosses Asok Montri Road in Bangkok
 |---|---|---|
 | 0 | Police and rescue center teammates open `/police` and `/rescue` on their phones and go on duty. | Dashboard lists the on-duty responders under police and rescue center. No incidents. |
 | 1 | Caller one (laptop call page): Asok junction is flooded knee-high and cars are stalling; nobody is hurt. | Incident created: flood, Asok junction, no injuries, one report. Dispatched to police: the police phone rings. |
-| 2 | Caller two: the water is rising fast at Asok and an elderly woman is stuck in her car. The agent asks whether this is the flooding already reported at Asok junction; the caller confirms. | Second report linked to the same incident; summary now includes the trapped woman; no second dispatch. The ringing police card updates. |
-| 3 | Police answers. The briefing agent says, unprompted, that Asok junction is flooded, an elderly woman is stuck in her car and two callers reported it. Police asks the rescue center for a boat; the agent confirms the agency. | Police line: in briefing. Rescue center line: ringing, "requested by" the police responder with their reason. |
-| 4 | The rescue center answers. The briefing opens with who requested it and why. It accepts with "5 minutes". | Rescue center line: accepted, responder name, 5 min. |
-| 5 | Caller two, if still on the line, hears that the rescue center accepted and is about 5 minutes away. | Every step and transcript visible on the dashboard. |
+| 2 | Police answers. The briefing agent says, unprompted, that Asok junction is flooded and cars are stalling, and asks whether police accepts. Police passes it to the rescue center ("this needs a boat and a pump, give it to the rescue center"). The agent alerts it without asking police to confirm and says goodbye. | Police line: handed over to the rescue center; police is not rung again. Rescue center line: ringing, "requested by" the police responder with their reason. |
+| 3 | The rescue center answers. The briefing opens with who passed it on and why. It accepts with "5 minutes". Caller one, if still on the line, hears it. | Rescue center line: accepted, responder name, 5 min. |
+| 4 | Caller two: the water is rising fast at Asok and an elderly woman is stuck in her car. The agent asks whether this is the flooding already reported at Asok junction; the caller confirms. The agent says the rescue center is already on the way and how many minutes are left. | Second report linked to the same incident; summary now includes the trapped woman. Nobody is rung: the call never reaches police. |
+| 5 | The presenter walks the dashboard. | Every step and transcript visible on the dashboard. |
 
 Target duration: under 3 minutes, subject to model latency. Callers call one at a time in the demo; the design does not depend on it.
 
@@ -110,16 +111,16 @@ Facts verified on 28 Nov 2026: the project key reaches `gpt-realtime-2.1`, `gpt-
 
 ### 4.3 Agents and tools
 
-**Intake agent:** speaks English, Thai, or whichever of the two the caller uses (language mode, §0; English in the live demo), asks one short question at a time: what happened, the exact location (street, soi, BTS or MRT station, landmark), injuries or people trapped, the caller's name and a callback number. Reads the location back. Never invents facts or promises that help will arrive; it says which agency is being alerted. It sees the open incidents at call start, and asks the caller to confirm before linking.
+**Intake agent:** speaks English, Thai, or whichever of the two the caller uses (language mode, §0; English in the live demo), asks one short question at a time: what happened, the exact location (street, soi, BTS or MRT station, landmark), injuries or people trapped, and the caller's name. Never repeats answers or asks to confirm them; reads back what happened and where once, when it says which agency is being alerted. Never invents facts or promises that help will arrive; it says which agency is being alerted. It sees the open incidents at call start, and asks the caller to confirm before linking.
 
-**Briefing agent:** speaks first with the incident summary, answers only from the facts it was given ("I don't have that information" otherwise), asks the responder to accept with an arrival time or decline, and calls in another agency only after confirming which one. New reports and decisions reach live conversations as system messages from the server.
+**Briefing agent:** speaks first with the incident summary; for police, when someone is trapped, hurt or in danger or there is a fire, it recommends the rescue center and asks whether police takes it or passes it on; answers only from the facts it was given ("I don't have that information" otherwise), ends its opening by asking the responder to accept with an arrival time or decline, never repeats the responder back, and calls in another agency as soon as the responder asks for it, without asking them to confirm. New reports and decisions reach live conversations as system messages from the server.
 
 Tools, all handled on the server (see `add-officer-dispatch` design decision 4):
 
 ```text
-report_incident(incident_type, agency, location, summary, injuries, callback_number?, same_incident_id?)   # intake
-record_response(decision, eta_minutes?, reason?)                                                           # briefing
-request_agency(agency, reason)                                                                             # briefing
+report_incident(incident_type, location, summary, injuries, same_incident_id?)           # intake
+record_response(decision, eta_minutes?, reason?)                                         # briefing
+request_agency(agency, reason, hand_over?)                                               # briefing
 ```
 
 The server context decides the call's role, incident and agency; never trust identities supplied by the model or the page. Caller tools cannot dispatch a second agency or record decisions. Briefing tools act only on their own assignment. `agency` is an enum; there are no free-form destinations.
@@ -130,17 +131,17 @@ In memory, in one process (`add-officer-dispatch` design decision 2):
 
 | Entity | Fields |
 |---|---|
-| Incident | id (`INC-1`), type (flood, fire, medical, crime, traffic, other), location, summary, injuries, callback numbers, reports, assignments, created/updated times |
+| Incident | id (`INC-1`), type (flood, fire, medical, crime, traffic, other), location, summary, injuries, reports, assignments, created/updated times |
 | Report | caller call ID, time, transcript lines `{role, text, item_id}`, connected flag |
 | Assignment | one per agency: status, responder name, arrival minutes, decline reason, `requested_by {name, agency, reason}`, briefing transcript, dispatched time |
 
-Assignment status: `ringing -> in_briefing -> accepted | declined`, or `ringing -> unanswered` after 90 seconds, or `no_unit` when nobody of that agency is on duty. Accepted is not arrived, and arrived is not rescued; the system never shows "rescued".
+Assignment status: `ringing -> in_briefing -> accepted | declined | handed_over`, or `ringing -> unanswered` after 90 seconds, or `no_unit` when nobody of that agency is on duty. Accepted is not arrived, and arrived is not rescued; the system never shows "rescued".
 
 Linking rules:
-- The agent links only after the caller confirms it is the same incident. On a link, the newer summary and injuries replace the older ones, the location is kept, and nothing is dispatched again.
+- The agent links only after the caller confirms it is the same incident. On a link, the newer summary and injuries replace the older ones, the location is kept, and nothing is dispatched again. Two limits: "none" or "unknown" never replaces a person already reported in danger, and a repeat report from an earlier caller does not replace a later caller's summary. An incident id the server does not know is an error, never a new incident. Only the caller who created the incident can correct its location.
 - Two witnesses of the same people are one count, not two: say "an elderly woman stuck in her car, 2 reports". If reports conflict, show both rather than overwriting silently.
 - Unknown is not zero, false or safe. A landmark is not an exact address.
-- Keep every caller transcript with its report. Police see caller names on the command page; callback numbers stay masked (decision of 28 Nov 2026).
+- Keep every caller transcript with its report. Police see caller names on the command page; callback numbers stay masked there (decision of 28 Nov 2026). The live call flow collects no callback number.
 
 ## 6. Frontend
 
@@ -189,14 +190,14 @@ Unit tests use a fake OpenAI client and fake sideband; pages are checked by hand
 
 | Test | Pass condition |
 |---|---|
-| First call | Live two-way audio; the call creates an incident and dispatches the right first agency |
-| Second caller, same flood | Agent asks to confirm; two reports, one incident, the trapped woman in the summary, no second dispatch |
+| First call | Live two-way audio; the call creates an incident and dispatches police, even when someone is trapped |
+| Second caller, same flood | Agent asks to confirm; two reports, one incident, the trapped woman in the summary, nobody rung; the caller hears the accepted unit and minutes left |
 | Different incident | A caller who says it is not the same incident gets a new incident |
 | No responder on duty | Assignment shows no unit; caller is told |
 | Claim race | Two responders answer the same ring: one wins, the other gets a conflict |
 | Ring timeout | After 90 seconds the agency shows unanswered and rings stop |
 | Briefing | Summary comes from recorded facts; unknowns answered with "I don't have that information" |
-| Escalation | The rescue center rings only after police asks and the agent confirms; "requested by" recorded and shown |
+| Handover | The rescue center rings only after police asks for it, with no confirmation question; "requested by" recorded and shown; police shows handed over and is not rung again |
 | The rescue center declines or gives another arrival time | Dashboard and callers reflect what was actually said |
 | Caller injection | A caller cannot trigger dispatch of another agency or a decision |
 | Dashboard reload | Late dashboard shows the current state and transcripts |

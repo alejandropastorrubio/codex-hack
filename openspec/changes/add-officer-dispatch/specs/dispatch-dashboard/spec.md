@@ -18,7 +18,7 @@ The dashboard SHALL list incidents newest first and show a new incident within 2
 - **THEN** that incident shows two reports and its updated summary, without moving or duplicating
 
 ### Requirement: Dashboard shows each agency's status
-Each incident SHALL show one status line per dispatched agency: ringing, in briefing, accepted, declined, unanswered or no unit available. Accepted lines SHALL show the responder's name and arrival time. Declined lines SHALL show the reason. Escalated agencies SHALL show who requested them.
+Each incident SHALL show one status line per dispatched agency: ringing, in briefing, accepted, declined, handed over, unanswered or no unit available. Accepted lines SHALL show the responder's name and arrival time. Declined lines SHALL show the reason. Handed-over lines SHALL show the responder's name and the agency they passed it to. Escalated agencies SHALL show who requested them.
 
 #### Scenario: Escalation from police to the rescue center
 - **WHEN** police answers, requests the rescue center, and it accepts with an arrival time of 5 minutes

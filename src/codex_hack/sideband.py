@@ -5,6 +5,7 @@ A `response.create` is never sent while a response is in progress: tool outputs 
 system messages queue until the next `response.done`.
 """
 
+import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable
@@ -12,6 +13,8 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 log = logging.getLogger("codex_hack.sideband")
+
+ATTACH_RETRY_S = 0.4  # pause before trying again when the sideband could not attach to the call
 
 ToolHandler = Callable[[str, dict], Awaitable[dict]]
 LineHandler = Callable[[str, str, str, str], None]  # (call_id, role, text, item_id)
@@ -44,13 +47,24 @@ class CallSession:
 
     async def run(self) -> None:
         try:
-            async with self._connect(self.call_id) as conn:
-                self._conn = conn
-                log.info("sideband attached %s", self.call_id)
-                async for event in conn:
-                    await self._handle(event)
-        except Exception as exc:  # noqa: BLE001  the socket closing is the normal end of a call
-            log.info("sideband %s closed: %r", self.call_id[-6:], exc)
+            for attempt in (1, 2, 3):
+                attached = False
+                try:
+                    async with self._connect(self.call_id) as conn:
+                        attached = True
+                        self._conn = conn
+                        log.info("sideband attached %s", self.call_id)
+                        async for event in conn:
+                            await self._handle(event)
+                    return
+                except Exception as exc:  # noqa: BLE001  the socket closing is the normal end of a call
+                    if attached:
+                        log.info("sideband %s closed: %r", self.call_id[-6:], exc)
+                        return
+                    # Never attached: without the sideband the call records nothing, so say it loudly and retry.
+                    log.warning("sideband %s could not attach (attempt %d of 3): %r", self.call_id[-6:], attempt, exc)
+                    self._conn = None
+                    await asyncio.sleep(ATTACH_RETRY_S)
         finally:
             self.closed = True
             self._conn = None
@@ -89,7 +103,12 @@ class CallSession:
         elif kind == "response.function_call_arguments.done":
             await self._run_tool(event)
         elif kind == "error":
-            log.warning("realtime error on %s: %s", self.call_id[-6:], getattr(event, "error", event))
+            error = getattr(event, "error", None)
+            log.warning("realtime error on %s: %s", self.call_id[-6:], error or event)
+            if getattr(error, "code", None) == "conversation_already_has_active_response":
+                # Our response.create lost a race with one the caller's speech started.
+                # Ask again when that one finishes, so the update is spoken.
+                self.need_response = True
 
     async def _run_tool(self, event: Any) -> None:
         handler = self._tools.get(event.name)
@@ -117,14 +136,16 @@ class CallSession:
     async def _flush(self) -> None:
         if self._conn is None or self.closed or not (self.pending or self.need_response):
             return
-        for text in self.pending:
+        # Take the queue and mark the session busy before the first await, so two relays
+        # arriving together cannot send the same messages twice.
+        texts, self.pending = self.pending, []
+        self.need_response = False
+        self.active = True
+        for text in texts:
             await self._send({
                 "type": "conversation.item.create",
                 "item": {"type": "message", "role": "system", "content": [{"type": "input_text", "text": text}]},
             })
-        self.pending.clear()
-        self.need_response = False
-        self.active = True
         await self._send({"type": "response.create"})
 
     async def _send(self, event: dict) -> None:

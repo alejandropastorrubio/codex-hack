@@ -38,6 +38,7 @@ def test_opening_says_the_greeting():
     assert agent.GREETING in agent.opening_instructions()
 
 
-def test_two_agencies_only():
-    agency = agent.REPORT_INCIDENT_TOOL["parameters"]["properties"]["agency"]
-    assert agency["enum"] == ["police", "rescue"]
+def test_intake_cannot_choose_the_agency():
+    tool = agent.REPORT_INCIDENT_TOOL["parameters"]
+    assert "agency" not in tool["properties"] and "agency" not in tool["required"]
+    assert "goes to the police first" in agent.intake_instructions()

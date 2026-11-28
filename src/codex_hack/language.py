@@ -50,7 +50,7 @@ _DATA_RULE = (
 )
 
 INTAKE_RULES: dict[str, str] = {
-    "en": "Speak English.",
+    "en": "Always speak English, whatever language or accent you hear.",
     "th": (
         "Speak Thai. Callers may use English words for places, roads or numbers: understand them and keep "
         f"place names as the caller said them. {_THAI_POLITE} {_DATA_RULE} "
@@ -63,7 +63,7 @@ INTAKE_RULES: dict[str, str] = {
 }
 
 BRIEFING_RULES: dict[str, str] = {
-    "en": "Speak English in short, calm sentences.",
+    "en": "Always speak English, whatever language or accent you hear, in short, calm sentences.",
     "th": (
         f"Speak Thai in short, calm sentences. {_THAI_POLITE} The FACTS and caller conversations may be in "
         "English or Thai: brief in Thai and keep place names as given."

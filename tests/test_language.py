@@ -45,7 +45,7 @@ def test_bad_values_fall_back(monkeypatch, caplog):
 
 def test_english_mode_is_unchanged():
     text = agent.intake_instructions()
-    assert "Speak English." in text
+    assert "Always speak English, whatever language or accent you hear." in text
     assert "ค่ะ" not in text
     assert agent.opening_instructions() == f'Say exactly: "{agent.GREETING}"'
 
@@ -101,7 +101,7 @@ def _incident():
 
 def test_english_briefing_is_unchanged():
     text = briefing_instructions(_incident(), "police")
-    assert "Speak English in short, calm sentences." in text
+    assert "Always speak English, whatever language or accent you hear, in short, calm sentences." in text
     assert language.NO_INFO_EN in text
 
 
@@ -138,4 +138,4 @@ def test_call_without_lang_stays_english():
     fake = FakeClient()
     client = TestClient(create_app(fake, connect=FakeConnector()))
     client.post("/api/call", content=OFFER, headers=SDP)
-    assert "Speak English." in fake.realtime.calls.requests[0]["session"]["instructions"]
+    assert "Always speak English, whatever language or accent you hear." in fake.realtime.calls.requests[0]["session"]["instructions"]

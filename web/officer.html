@@ -110,6 +110,7 @@
   #cards:has(> .card.ringing:only-child) { flex: 1; min-height: 0; }
   #cards > .card.ringing:only-child { flex: 1; min-height: 0; }
   #cards > .card.ringing:only-child .incident { min-height: 0; overflow-y: auto; }
+  #cards > .card.ringing:not(:only-child) .incident { max-height: 30vh; overflow-y: auto; }
   .incoming { text-align: center; padding: 26px 0 18px; }
   .incoming-title { font-size: 34px; font-weight: 700; letter-spacing: .011em; line-height: 1.12; }
   .incoming-from { margin: 4px 0 20px; font-size: 20px; color: var(--label-2); }
@@ -150,7 +151,8 @@
   .ctl.mute[aria-pressed="true"] .icon-off { display: block; }
 
   /* Briefing: a call in progress */
-  #screen-call { height: var(--vh); min-height: 560px; }
+  #screen-call { height: var(--vh); min-height: 480px; }
+  #call-incident { flex: 0 1 auto; min-height: 0; max-height: 36%; overflow-y: auto; }
   .call-head { text-align: center; padding: 10px 0 16px; }
   .call-unit { font-size: 13px; color: var(--label-2); min-height: 1.3em; }
   .call-name { margin-top: 6px; font-size: 34px; font-weight: 700; letter-spacing: .011em; line-height: 1.12; }
@@ -277,6 +279,7 @@ const AGENCIES = {
 };
 const TYPES = { flood: "Flood", fire: "Fire", medical: "Medical", crime: "Crime", traffic: "Traffic", other: "Other" };
 const RING_CYCLE_MS = 2600;
+const STREAM_STUCK = "Connected, but no live events are arriving, so rings will not reach this phone. Check the tunnel.";
 const STOPPED_LINGER_MS = 6000;
 const EMBLEM_FILES = { police: "/web/img/police.png", rescue: "/web/img/rescue.png" };
 const emblemSrc = {}; // agency -> image URL, once that image has loaded
@@ -377,6 +380,7 @@ async function boot() {
 
   let me = null;             // { name, agency } while on duty
   let source = null;         // EventSource
+  let helloTimer = null;     // warns when a stream opens but no hello arrives
   let retryTimer = null;
   let wakeLock = null;
   let audioCtx = null;
@@ -471,7 +475,7 @@ async function boot() {
   function ensureAudio() {
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (audioCtx.state !== "running") audioCtx.resume().catch(() => {}); // iOS also reports "interrupted"
       // A silent blip inside the gesture fully unlocks audio on iOS.
       const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
       g.gain.value = 0; osc.connect(g).connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.05);
@@ -536,7 +540,7 @@ async function boot() {
 
   function ringCycle() {
     if (audioCtx && ringMaster) {
-      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (audioCtx.state !== "running") audioCtx.resume().catch(() => {});
       const t = audioCtx.currentTime + 0.05;
       (RINGS[me && me.agency] || RINGS.police)(t);
     }
@@ -568,9 +572,18 @@ async function boot() {
     } catch (err) { console.warn("wake lock", err); }
   }
   function releaseWakeLock() { try { wakeLock && wakeLock.release(); } catch {} wakeLock = null; }
+  let hiddenAt = 0;
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && me && !wakeLock) requestWakeLock();
+    if (document.visibilityState !== "visible") { hiddenAt = Date.now(); return; }
+    if (!me) return;
+    if (!wakeLock) requestWakeLock();
+    // Back from a locked screen or another app: wake the ring tone and make sure events still arrive.
+    if (audioCtx && audioCtx.state !== "running") audioCtx.resume().catch(() => {});
+    const away = hiddenAt ? Date.now() - hiddenAt : 0;
+    if (!source || source.readyState !== EventSource.OPEN || away > 5000) openStream();
   });
+  // One tap anywhere brings the ring tone back if the phone paused it.
+  document.addEventListener("pointerdown", () => { if (me && audioCtx && audioCtx.state !== "running") audioCtx.resume().catch(() => {}); });
 
   // ---- Event stream ----
   function setConn(state) {
@@ -579,13 +592,21 @@ async function boot() {
   }
 
   function openStream() {
-    closeStream();
-    if (!me) return;
+    clearTimeout(retryTimer); retryTimer = null;
+    clearTimeout(helloTimer);
+    if (!me) { closeStream(); return; }
     const url = `/api/events?role=officer&agency=${encodeURIComponent(me.agency)}&name=${encodeURIComponent(me.name)}`;
+    // The stream being replaced stays open until the new one says hello, so the server never sees this responder off duty in between.
+    const previous = source;
+    if (previous && previous.previous) { previous.previous.close(); previous.previous = null; }
     const es = new EventSource(url);
+    es.previous = previous;
     source = es;
     setConn("connecting");
-    es.onopen = () => { if (es === source) setConn("live"); };
+    // Only a hello event proves that events get through. Some tunnels accept the connection and hold the events back.
+    helloTimer = setTimeout(() => {
+      if (es === source && ui.conn.dataset.state !== "live") notice(ui.banner, STREAM_STUCK);
+    }, 8000);
     es.onerror = () => {
       if (es !== source) return;
       setConn("reconnecting");
@@ -601,13 +622,17 @@ async function boot() {
 
   function closeStream() {
     clearTimeout(retryTimer); retryTimer = null;
-    if (source) { source.close(); source = null; }
+    clearTimeout(helloTimer);
+    if (source) { if (source.previous) source.previous.close(); source.close(); source = null; }
   }
 
   function handleStreamEvent(event) {
     switch (event.type) {
       case "hello":
         setConn("live");
+        clearTimeout(helloTimer);
+        if (source && source.previous) { source.previous.close(); source.previous = null; }
+        if (ui.banner.textContent === STREAM_STUCK) notice(ui.banner, "");
         // The server resends a ring for every assignment still ringing, so drop ringing cards we may hold from before a reconnect.
         for (const [id, card] of cards) if (card.status === "ringing") cards.delete(id);
         render();
@@ -773,8 +798,10 @@ async function boot() {
     if (state === "ended" && call.connected) {
       notice(ui.banner, `Briefing for ${call.id} ended.`, "info", 5000);
     } else if (state === "error" && info.status === 409) {
-      if (card) stopCard(card, "Already taken by another responder");
-      notice(ui.banner, "Already taken by another responder", "warn", 6000);
+      const stop = card && card.stopInfo;
+      const why = stop ? stopText(stop.reason, stop.takenBy) : "Already taken by another responder";
+      if (card) stopCard(card, why);
+      notice(ui.banner, why, "warn", 6000);
     } else if (state === "error" && info.status === 404) {
       if (card) stopCard(card, "This incident is no longer open");
       notice(ui.banner, "This incident is no longer open.", "warn", 6000);
@@ -788,7 +815,7 @@ async function boot() {
         const takenByMe = stop && stop.reason === "taken" && me && stop.takenBy === me.name;
         if (card.reRung) card.status = "ringing";                       // the server rang again after a failed claim
         else if (stop && !takenByMe) stopCard(card, stopText(stop.reason, stop.takenBy));
-        else if (!stop && (state === "mic-denied" || (state === "error" && !info.status))) card.status = "ringing"; // claim likely not made; a stale card heals with a 409
+        else if (!stop && (state === "mic-denied" || state === "error")) card.status = "ringing"; // no claim, or the server rings again; a stale card heals with a 409
         else { clearTimeout(card.removeTimer); cards.delete(call.id); } // a new ring recreates it
       }
       if (text) notice(ui.banner, text, "warn", 8000);

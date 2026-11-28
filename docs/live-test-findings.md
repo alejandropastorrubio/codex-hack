@@ -31,6 +31,8 @@ Issues, most important first:
 
 ## 2. Escalation without confirming the agency
 
+> **Superseded (28 Nov 2026, review-fixes merge):** the team chose the "police first, hand over" flow. The briefing agent now acts on a responder's request straight away, without a confirmation question; the server still records who asked and why. The fix below was reverted.
+
 - **Seen:** police said "We need fire and rescue with a rescue boat". The agent replied "Got it, let me pass that request to the right place" and called `request_agency` straight away, without asking which agency.
 - **Where:** `src/codex_hack/briefing.py`, `RULES`, the "confirm which one" bullet (around line 26).
 - **Why it matters:** the brief's hard rule says a second agency is rung only after the agent confirms it. That's the human-approval story in the pitch.

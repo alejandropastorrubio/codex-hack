@@ -39,24 +39,26 @@ def test_linked_report_keeps_the_first_callers_details_for_the_briefing():
     assert "Elderly woman trapped in car" in facts
 
 
-def test_callback_only_update_keeps_each_callers_report():
+def test_name_only_update_keeps_the_callers_report():
     async def scenario(flow):
         call = await flow.caller()
-        await flow.tool(call, "report_incident", {**FLOOD, "callback_number": None})
-        await flow.tool(call, "report_incident", {**FLOOD, "callback_number": "0811111111"})
+        await flow.tool(call, "report_incident", FLOOD)
+        await flow.tool(call, "report_incident", {**FLOOD, "caller_name": "Somsri"})
         return flow.store.get("INC-1")
 
     incident = run(scenario)
     assert len(incident.reports) == 1
     assert incident.reports[0].summary == FLOOD["summary"]
-    assert incident.callback_numbers == ["0811111111"]
+    assert incident.reports[0].caller_name == "Somsri"
 
 
 # 3. The caller's name is asked and kept with their report ------------------------------
 
 def test_intake_asks_for_the_name():
     text = agent.intake_instructions()
-    assert "The caller's name and a callback number." in text
+    assert "4. The caller's name." in text
+    assert "callback" not in text                                  # dropped for speed (review-fixes)
+    assert "callback_number" not in agent.REPORT_INCIDENT_TOOL["parameters"]["properties"]
     assert "caller_name" in agent.REPORT_INCIDENT_TOOL["parameters"]["properties"]
 
 
@@ -75,15 +77,17 @@ def test_name_is_stored_on_the_report_and_in_the_briefing():
     assert "Caller 1 (Somsri):" in facts and "Caller 2 (Malee):" in facts
 
 
-# 2. Escalation needs a confirmed yes ----------------------------------------------------
+# 2. Escalation: superseded by the "police first, hand over" flow (review-fixes) ---------------
+# The team chose speed over a confirmation question: the responder's request is acted on at once,
+# and the server still records who asked and why.
 
-def test_briefing_confirms_the_agency_before_escalating():
+def test_briefing_acts_on_a_request_without_a_confirmation_question():
     store = IncidentStore()
     incident = store.create(call_id="rtc_1", type="flood", location="Asok", summary="Flooded", injuries="none")
     text = briefing_instructions(incident, "police")
-    assert 'first ask "To confirm: you want <agency>, for <reason>?" and wait for their yes' in text
-    assert "If they say no, do not call it." in text
-    assert "only after you asked the responder to confirm" in REQUEST_AGENCY_TOOL["description"]
+    assert "Never ask the responder to confirm a request first." in text
+    assert "To confirm" not in text
+    assert "Do not ask the responder to confirm first." in REQUEST_AGENCY_TOOL["description"]
 
 
 # 5. No filler lines --------------------------------------------------------------------
