@@ -142,13 +142,13 @@ Linking rules:
 
 ## 6. Frontend
 
-Three static pages, large type. The caller and responder pages look like a phone call (decided 28 Nov 2026, replacing "restrained colours, no decorative animation"): dark call screen, round call controls, live captions as chat bubbles, a ringtone and not an alarm.
+Three static pages, large type. The caller and responder pages are drawn like a phone's own call screens (decided 28 Nov 2026, replacing "restrained colours, no decorative animation"): matte poster background, system type, translucent panels, round call buttons, live captions as message bubbles, a ringtone and not an alarm. No neon, glow or animated effects: it should read as a real call, not as an AI demo.
 
-- **Caller page (`/`):** a phone call to "Bangkok emergency line": Call, Mute and Hang up, ringback while connecting, call timer, live captions readable on a projector.
-- **Officer page (`/officer`, `/police`, `/rescue`):** one page with a look per agency. `/police` and `/rescue` lock the agency; `/officer` lets the responder choose. Name and "Go on duty" (unlocks sound and microphone, keeps the screen awake), then a standby screen with the agency emblem and a clock. When rung: a full-screen incoming call with the agency's ringtone (police a classic ring-ring, rescue center a short melody), vibration, type, location, summary, report count and, for escalations, who requested it (shown first on the rescue center). Answer starts the voice briefing with Mute and Hang up. Emblems load from `web/img/<agency>.png` when present, otherwise a drawn icon.
+- **Caller page (`/`):** a phone call to "Bangkok Emergency Line": Call, Mute and End (hang up), ringback while connecting, call timer. On a laptop the call sits in a phone-shaped panel and the live captions fill the rest of the screen, readable on a projector. The demo callers are preset: a switch at the top picks Ale or Bernardo (`/?caller=bernardo` preselects), and the captions carry that name.
+- **Officer page (`/officer`, `/police`, `/rescue`):** one page with a look per agency. `/police` and `/rescue` lock the agency; `/officer` lets the responder choose. The name is preset for the demo (police Roberto, rescue center Alonso) and stays editable. "Go on Duty" unlocks sound and microphone and keeps the screen awake, then a lock-screen style standby shows the date, a clock and the agency emblem. When rung: a full-screen incoming call with the agency's ringtone (police a classic ring-ring, rescue center a short melody), vibration, type, location, summary, report count and, for escalations, who requested it (shown first on the rescue center). Answer starts the voice briefing with Mute and End. The real agency emblems are in `web/img/police.png` and `web/img/rescue.png` (backgrounds cut out); without a file the page draws an icon.
 - **Dashboard (`/dashboard`):** responders on duty in three agency columns; incident cards with one status line per agency (accepted lines show name and arrival time, declined lines the reason, escalations who requested them); a reports counter; collapsible transcripts per caller and per briefing. A dashboard opened late shows the current state.
 
-The caller and responder pages carry a "Simulation" label; the dashboard does not yet.
+The pages carry no "Simulation" label (removed for the demo on 28 Nov 2026, by the team's decision). They show real agency emblems, so the pitch and the README must keep saying that this is a simulation with no link to those agencies.
 
 ## 7. Maps and flood data (later)
 
@@ -206,7 +206,7 @@ Metrics to instrument if time allows, never to invent: time from first report to
 2. **Intake:** `add-browser-voice-intake` — caller page, intake agent, live transcript.
 3. **Dispatch:** `add-officer-dispatch` — incidents and linking, officer page and ringing, briefing agent, escalation, dashboard.
 4. **Rehearsal:** full demo several times on the venue network with the real phones.
-5. **Optional:** real phone numbers, map, Thai language, a "Simulation" label.
+5. **Optional:** real phone numbers, map, Thai language.
 
 Fallback: keep a short screen recording of a successful run. If the network fails on stage, show the recording and say so; never pretend a replay is live.
 

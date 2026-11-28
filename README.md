@@ -54,7 +54,7 @@ brew install cloudflared
 cloudflared tunnel --url http://localhost:8000
 ```
 
-It prints an address like `https://<random-words>.trycloudflare.com`. On each responder's phone, open that address followed by `/police` or `/rescue` (or `/officer` to pick the agency), enter a name and tap **Go on duty**. Each agency has its own look and ringtone. To show the real agency emblems, save them as `web/img/police.png` and `web/img/rescue.png`; without them the page draws a simple icon. Keep the page open and the screen on. A ring only reaches agencies with someone on duty. Use earphones on the phones so the agent does not hear itself.
+It prints an address like `https://<random-words>.trycloudflare.com`. On each responder's phone, open that address followed by `/police` or `/rescue` (or `/officer` to pick the agency) and tap **Go on Duty**. The name is preset for the demo (Roberto on `/police`, Alonso on `/rescue`) and can be changed. Each agency has its own emblem, colour and ringtone. On the caller page, the switch at the top picks who is calling (Ale or Bernardo). Keep the page open and the screen on. A ring only reaches agencies with someone on duty. Use earphones on the phones so the agent does not hear itself.
 
 A ring stops after 90 seconds if nobody answers. For the demo, where police waits for the second caller before answering, add `RING_TIMEOUT_S=180` to `.env`. The address changes every time the tunnel starts. The demo is a simulation: no real phone number or emergency service is ever called.
 
