@@ -104,7 +104,7 @@ The tools are `record_response` and `request_agency`. As on the intake page, the
 
 **9. Shared front-end call code: `web/voice.js`.**
 An ES module with `startCall({endpoint, greeting, onLine, onState})` that returns `hangup()`. It takes the getUserMedia, peer connection, data channel and transcript-row logic out of `web/call.html`, which then imports it. The server mounts `web/` at `/web` and serves `/officer` and `/dashboard`.
-- **Officer page.** "Go on duty" unlocks the AudioContext for the ring tone, asks for the microphone up front, and takes a Screen Wake Lock. The ring is a Web Audio tone pattern plus `navigator.vibrate` where supported. A ringing card shows type, location, summary, report count and, for escalations, "requested by". The page looks like a phone call and has a theme and ringtone per agency; `/police` and `/rescue` serve the same page with the agency locked.
+- **Officer page.** "Go on duty" unlocks the AudioContext for the ring tone, asks for the microphone up front, and takes a Screen Wake Lock. The ring is a Web Audio tone pattern plus `navigator.vibrate` where supported. A ringing card shows type, location, summary, report count and, for escalations, "requested by". The page is drawn like a phone's own call screens (matte, system type, no effects) and has an emblem, colour and ringtone per agency, with the demo responder's name preset; `/police` and `/rescue` serve the same page with the agency locked.
 - **Dashboard.** Large type. Three agency columns for responders on duty. Incident cards show one status line per agency, a reports counter, and collapsible transcripts per caller and per briefing.
 
 **10. Phones reach the laptop through a cloudflared quick tunnel.**

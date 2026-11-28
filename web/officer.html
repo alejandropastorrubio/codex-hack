@@ -3,201 +3,209 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0c10">
+<meta name="theme-color" content="#000000">
 <title>Responder duty phone · FloodLink</title>
 <style>
   /*
    * Responder duty phone. One page, two looks: /police and /rescue lock the agency
-   * and its theme; /officer lets the responder choose. Always dark, like a phone's call UI.
+   * and its poster colour; /officer lets the responder choose.
+   * Drawn the way a phone's own screens are: matte poster background, system type,
+   * translucent materials, round call buttons. Standby is a lock screen, a dispatch is
+   * an incoming call, a briefing is a call in progress.
    * Emblems load from /web/img/<agency>.png when present, otherwise a drawn fallback.
    */
   :root {
     color-scheme: dark;
-    --text: #f5f6f8; --muted: rgba(235, 238, 244, .64); --glass: rgba(255, 255, 255, .08); --glass-2: rgba(255, 255, 255, .15);
-    --line: rgba(255, 255, 255, .14); --go: #22c55e; --go-press: #16a34a; --hang: #ef4444; --hang-press: #dc2626;
-    --ok: #4ade80; --warn: #ffb4ab; --warn-bg: rgba(239, 68, 68, .16); --hurt: #fcd34d; --hurt-bg: rgba(251, 191, 36, .13);
-    --bg-1: #222b3a; --bg-2: #0a0c10; --accent: #4f86f7; --on-accent: #fff; --ring: #93c5fd;
+    --label: #fff; --label-2: rgba(235, 235, 245, .62); --label-3: rgba(235, 235, 245, .32);
+    --fill: rgba(255, 255, 255, .18); --material: rgba(44, 44, 48, .7); --cell: rgba(28, 28, 30, .78); --separator: rgba(84, 84, 88, .6);
+    --green: #30d158; --red: #ff453a; --blue: #0a84ff; --yellow: #ffd60a; --bubble: #3a3a3c;
+    --tint: #0a84ff; --on-tint: #fff;
+    --poster: linear-gradient(180deg, #45546a 0%, #262f3d 40%, #10141a 100%);
+    --vh: 100dvh;
   }
-  body[data-agency="police"] { --bg-1: #3d121b; --bg-2: #060608; --accent: #a8203a; --on-accent: #fff; --ring: #ffffff; }
-  body[data-agency="rescue"] { --bg-1: #571606; --bg-2: #100503; --accent: #ffd000; --on-accent: #1d1600; --ring: #ffd000; }
+  body[data-agency="police"] { --tint: #b9324b; --on-tint: #fff; --poster: linear-gradient(180deg, #574046 0%, #2e2125 42%, #121012 100%); }
+  body[data-agency="rescue"] { --tint: #f2c200; --on-tint: #1c1500; --poster: linear-gradient(180deg, #62522a 0%, #302814 42%, #12100a 100%); }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html { -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; color: var(--text); background: var(--bg-2);
-    background-image: radial-gradient(130% 70% at 50% 0%, var(--bg-1) 0%, var(--bg-2) 75%);
-    background-attachment: fixed; font: 17px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    margin: 0; color: var(--label); background: #000;
+    font: 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
+  main { min-height: 100dvh; background: var(--poster); }
   .screen {
-    min-height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column;
-    padding: max(14px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom));
+    min-height: var(--vh); display: flex; flex-direction: column;
+    padding: max(16px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
   }
   button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .sim { border: 1px solid rgba(252, 211, 77, .55); color: #fcd34d; border-radius: 999px; padding: 2px 10px; font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
-  .k { display: block; font-size: .72rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+  .k { display: block; font-size: 12px; color: var(--label-2); margin-bottom: 1px; }
+  .material { background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
 
   /* Emblems */
   .emblem { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--s, 48px); height: var(--s, 48px); }
-  .emblem.xl { --s: 136px; } .emblem.lg { --s: 100px; } .emblem.sm { --s: 40px; } .emblem.xs { --s: 24px; }
-  .emblem > img, .emblem > svg { width: 100%; height: 100%; display: block; position: relative; z-index: 1; }
-  .emblem > svg { filter: drop-shadow(0 10px 24px rgba(0, 0, 0, .45)); }
-  .emblem.photo[data-agency="police"] > img { border-radius: 50%; background: #fff; padding: 3%; object-fit: contain; box-shadow: 0 10px 28px rgba(0, 0, 0, .5); }
-  .emblem.photo:not([data-agency="police"]) > img { object-fit: contain; mix-blend-mode: lighten; }
-  .emblem.ring::before, .emblem.ring::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--ring); opacity: 0; animation: ripple 2.2s ease-out infinite; }
-  .emblem.ring::after { animation-delay: 1.1s; }
+  .emblem.xl { --s: 168px; } .emblem.lg { --s: 136px; } .emblem.sm { --s: 38px; } .emblem.xs { --s: 22px; }
+  .emblem > img, .emblem > svg { width: 100%; height: 100%; display: block; object-fit: contain; }
+  .emblem.xl > *, .emblem.lg > * { filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .35)); }
+  /* The police emblem is black: a white disc behind its ring keeps it readable on a dark poster. */
+  .emblem.photo[data-agency="police"] { background: radial-gradient(circle closest-side at 50.5% 53.5%, #fff 0 86.5%, transparent 88%); }
 
   /* Go on duty */
-  .form-top { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: .85rem; font-weight: 600; }
-  .brand { text-align: center; margin: 5vh 0 26px; }
-  .brand h1 { font-size: 1.7rem; margin: 16px 0 2px; letter-spacing: -.01em; }
-  .brand p { margin: 0; color: var(--muted); }
-  label.field { display: block; font-weight: 700; margin-bottom: 6px; }
-  input[type="text"] { width: 100%; font: inherit; font-size: 1.2rem; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); color: var(--text); }
-  input[type="text"]::placeholder { color: rgba(235, 238, 244, .4); }
-  input[type="text"]:focus { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); border-color: var(--accent); }
-  fieldset { border: 0; padding: 0; margin: 22px 0 0; }
-  legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
-  .agencies { display: grid; gap: 10px; }
-  .agency-opt { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--glass); cursor: pointer; }
+  .brand { text-align: center; margin: 8vh 0 30px; }
+  .brand h1 { font-size: 28px; font-weight: 700; letter-spacing: .013em; line-height: 1.15; margin: 22px 0 4px; }
+  .brand p { margin: 0; color: var(--label-2); font-size: 15px; }
+  .group { border-radius: 12px; background: var(--cell); overflow: hidden; }
+  .cell { position: relative; display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 6px 16px; }
+  .cell + .cell::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: .5px; background: var(--separator); }
+  .cell > label { flex: none; }
+  input[type="text"] { flex: 1; min-width: 0; font: inherit; text-align: right; padding: 8px 0; border: 0; background: transparent; color: var(--label-2); }
+  input[type="text"]::placeholder { color: var(--label-3); }
+  input[type="text"]:focus { outline: none; color: var(--label); }
+  fieldset { border: 0; padding: 0; margin: 24px 0 0; }
+  legend { padding: 0 16px 7px; font-size: 13px; color: var(--label-2); text-transform: uppercase; }
+  .agency-opt { cursor: pointer; }
   .agency-opt input { position: absolute; opacity: 0; pointer-events: none; }
-  .agency-opt .name { font-size: 1.15rem; font-weight: 700; flex: 1; }
-  .agency-opt .num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); }
-  .agency-opt:has(input:checked) { border-color: var(--text); background: var(--glass-2); }
-  .agency-opt:has(input:focus-visible) { outline: 3px solid var(--text); outline-offset: 2px; }
-  .primary { width: 100%; margin-top: 24px; padding: 18px; border: 0; border-radius: 16px; font-size: 1.25rem; font-weight: 800; background: var(--accent); color: var(--on-accent); }
-  .primary:active { filter: brightness(.9); }
-  .hint { color: var(--muted); font-size: .95rem; margin: 14px 0 0; text-align: center; }
-  .hint a { color: var(--text); }
+  .agency-opt .name { flex: 1; }
+  .agency-opt .num { color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .agency-opt .check { width: 20px; height: 20px; fill: var(--blue); opacity: 0; }
+  .agency-opt:has(input:checked) .check { opacity: 1; }
+  .agency-opt:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .primary { width: 100%; height: 52px; margin-top: 28px; border: 0; border-radius: 14px; background: var(--tint); color: var(--on-tint); font-size: 17px; font-weight: 600; }
+  .primary:active { opacity: .75; }
+  .hint { color: var(--label-2); font-size: 13px; margin: 14px 16px 0; text-align: center; }
+  .hint a { color: var(--blue); text-decoration: none; }
 
-  /* On duty */
-  .topbar { display: flex; align-items: center; gap: 12px; padding: 4px 0 10px; }
+  /* On duty: a lock screen */
+  .topbar { display: flex; align-items: center; gap: 12px; }
   .topbar .who { flex: 1; min-width: 0; }
-  .duty-title { font-weight: 800; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .conn { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: .88rem; }
-  .conn .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
-  .conn[data-state="live"] .dot { background: var(--ok); }
-  .conn[data-state="reconnecting"] { color: var(--hurt); } .conn[data-state="reconnecting"] .dot { background: var(--hurt); animation: blink 1s infinite; }
-  .ghost { background: var(--glass); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: .88rem; font-weight: 700; flex: none; }
-  .notice { display: none; border-radius: 14px; padding: 12px 16px; margin: 8px 0 0; background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(239, 68, 68, .35); font-weight: 600; }
+  .duty-title { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conn { display: flex; align-items: center; gap: 6px; color: var(--label-2); font-size: 13px; }
+  .conn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--label-3); }
+  .conn[data-state="live"] .dot { background: var(--green); }
+  .conn[data-state="reconnecting"] .dot { background: var(--yellow); animation: blink 1s infinite; }
+  .ghost { flex: none; padding: 7px 14px; border: 0; border-radius: 999px; background: var(--fill); color: var(--label); font-size: 15px; }
+  .ghost:active { opacity: .7; }
+  .notice { display: none; margin: 12px 0 0; padding: 12px 16px; border-radius: 14px; background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); font-size: 15px; }
   .notice.show { display: block; }
-  .notice.info { background: var(--glass); color: var(--text); border-color: var(--line); }
 
-  .standby { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 8px 40px; }
-  .standby .unit { margin-top: 14px; font-weight: 800; font-size: 1.15rem; letter-spacing: .02em; }
-  .clock { font-size: 4.6rem; font-weight: 300; letter-spacing: -.03em; line-height: 1; margin-top: 26px; font-variant-numeric: tabular-nums; }
-  .date { color: var(--muted); margin-top: 6px; }
-  .waiting { margin-top: 34px; padding: 14px 18px; border-radius: 18px; background: var(--glass); border: 1px solid var(--line); max-width: 360px; }
-  .waiting strong { display: block; font-size: 1.05rem; }
-  .waiting span { color: var(--muted); font-size: .95rem; }
+  .standby { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 5vh; }
+  .date { font-size: 20px; font-weight: 600; color: rgba(255, 255, 255, .88); }
+  .clock { font-size: 96px; font-weight: 700; letter-spacing: -.02em; line-height: 1.02; font-variant-numeric: tabular-nums; }
+  .standby > .emblem-slot { margin: auto 0; padding: 12px 0; }
+  .note { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 22px; text-align: left; background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+  .note-text { min-width: 0; flex: 1; }
+  .note-top { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+  .note-top span { color: var(--label-2); font-size: 13px; white-space: nowrap; }
+  .note-body { font-size: 15px; color: var(--label-2); }
 
-  /* Incoming call */
+  /* Dispatch: an incoming call */
   #cards { display: flex; flex-direction: column; }
-  .card.ringing { display: flex; flex-direction: column; margin-top: 6px; }
+  .card.ringing { display: flex; flex-direction: column; }
   /* A single incoming call fills the phone: details scroll, Answer stays on screen. */
-  #screen-duty:has(#cards > .card.ringing:only-child) { height: 100dvh; min-height: 520px; }
+  #screen-duty:has(#cards > .card.ringing:only-child) { height: var(--vh); min-height: 520px; }
   #cards:has(> .card.ringing:only-child) { flex: 1; min-height: 0; }
   #cards > .card.ringing:only-child { flex: 1; min-height: 0; }
   #cards > .card.ringing:only-child .incident { min-height: 0; overflow-y: auto; }
-  @media (max-height: 760px) { .emblem.lg { --s: 76px; } .incoming { padding: 8px 0; } .incoming-title { font-size: 1.3rem; margin-top: 8px; } }
-  .lightbar { display: flex; gap: 6px; }
-  .lightbar i { flex: 1; height: 6px; border-radius: 4px; background: var(--accent); }
-  body[data-agency="police"] .lightbar i:first-child { background: #ef2b3c; }
-  body[data-agency="police"] .lightbar i:last-child { background: #2f6bff; }
-  body[data-agency="rescue"] .lightbar i { background: repeating-linear-gradient(-45deg, #ffd000 0 10px, #151515 10px 20px); }
-  .incoming { text-align: center; padding: 14px 0 12px; }
-  .incoming-title { font-size: 1.55rem; font-weight: 700; margin-top: 12px; line-height: 1.2; }
-  .incoming-from { color: var(--muted); margin-top: 4px; }
-  .incident { background: var(--glass); border: 1px solid var(--line); border-radius: 22px; padding: 16px 18px; }
-  .inc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .9rem; }
-  .badge { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: .78rem; padding: 3px 10px; border-radius: 6px; background: var(--accent); color: var(--on-accent); }
-  .inc-id { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--muted); }
-  .reports { margin-left: auto; font-weight: 700; }
-  .loc { font-size: 1.6rem; line-height: 1.15; margin: 8px 0 4px; overflow-wrap: anywhere; }
-  .summary { font-size: 1.1rem; margin: 6px 0 0; }
-  .hurt { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--hurt-bg); color: var(--hurt); font-weight: 700; font-size: 1.08rem; }
-  .hurt .k { color: inherit; opacity: .8; }
-  .req { margin: 0 0 12px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); font-size: 1.05rem; }
-  .incident > * + .req { margin: 12px 0 0; }
-  .req .reason { display: block; margin-top: 4px; font-style: italic; }
-  .answer-row { margin-top: auto; padding: 16px 0 4px; display: flex; justify-content: center; }
+  .incoming { text-align: center; padding: 26px 0 18px; }
+  .incoming-title { font-size: 34px; font-weight: 700; letter-spacing: .011em; line-height: 1.12; }
+  .incoming-from { margin: 4px 0 20px; font-size: 20px; color: var(--label-2); }
+  .incident { padding: 14px 16px; border-radius: 22px; background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+  .inc-head { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--label-2); }
+  .badge { padding: 2px 9px; border-radius: 999px; background: var(--fill); color: var(--label); font-weight: 600; }
+  .reports { margin-left: auto; }
+  .loc { margin: 8px 0 2px; font-size: 22px; font-weight: 700; letter-spacing: .012em; line-height: 1.2; overflow-wrap: anywhere; }
+  .summary { margin: 4px 0 0; font-size: 16px; color: rgba(255, 255, 255, .86); }
+  .hurt, .req { margin: 10px 0 0; padding: 9px 12px; border-radius: 12px; background: rgba(120, 120, 128, .24); font-size: 16px; }
+  .hurt { font-weight: 600; }
+  .hurt .k { color: var(--yellow); font-weight: 400; }
+  .incident > .req:first-child { margin: 0 0 12px; }
+  .req .reason { display: block; margin-top: 2px; color: rgba(255, 255, 255, .86); }
+  .answer-row { margin-top: auto; padding: 22px 0 2px; display: flex; justify-content: center; }
 
-  .card.stopped, .card.answering { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 12px 14px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); }
-  .missed-icon { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(239, 68, 68, .18); color: #f87171; }
-  .missed-icon svg { width: 20px; height: 20px; fill: currentColor; transform: rotate(135deg); }
-  .card.answering .missed-icon { background: rgba(74, 222, 128, .16); color: var(--ok); }
+  .card.stopped, .card.answering { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 12px 14px; border-radius: 22px; background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+  .missed-icon { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--red); color: #fff; }
+  .missed-icon svg { width: 22px; height: 22px; fill: currentColor; transform: rotate(135deg); }
+  .card.answering .missed-icon { background: var(--green); }
   .card.answering .missed-icon svg { transform: none; }
-  .missed-title { font-weight: 800; }
-  .missed-sub { color: var(--muted); font-size: .92rem; }
+  .missed-title { font-size: 15px; font-weight: 600; }
+  .missed-sub { color: var(--label-2); font-size: 15px; }
 
-  /* Round call controls */
-  .ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--text); font-size: .92rem; font-weight: 700; }
-  .ctl .disc { width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; background: var(--glass-2); transition: transform .1s; }
+  /* Round call buttons */
+  .ctl { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 0; border: 0; background: none; color: var(--label); font-size: 13px; }
+  .ctl .disc { width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); transition: opacity .15s; }
   .ctl svg { width: 34px; height: 34px; fill: currentColor; }
-  .ctl:active .disc { transform: scale(.93); }
+  .ctl:active .disc { opacity: .7; }
   .ctl:focus-visible { outline: none; }
   .ctl:focus-visible .disc { outline: 3px solid #fff; outline-offset: 3px; }
-  .ctl.answer .disc { width: 88px; height: 88px; background: var(--go); box-shadow: 0 0 0 0 rgba(34, 197, 94, .6); animation: callpulse 1.6s ease-out infinite; }
-  .ctl.answer svg { width: 40px; height: 40px; animation: wiggle 1.6s ease-in-out infinite; }
-  .ctl.hang .disc { background: var(--hang); } .ctl.hang svg { transform: rotate(135deg); }
-  .ctl.mute[aria-pressed="true"] .disc { background: var(--text); color: var(--bg-2); }
+  .ctl.answer .disc { background: var(--green); }
+  .ctl.hang .disc { background: var(--red); }
+  .ctl.hang svg { transform: rotate(135deg); }
+  .ctl.mute[aria-pressed="true"] .disc { background: #fff; color: #000; }
   .ctl .icon-off { display: none; }
   .ctl.mute[aria-pressed="true"] .icon-on { display: none; }
   .ctl.mute[aria-pressed="true"] .icon-off { display: block; }
 
-  /* Briefing call */
-  .call-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; color: var(--muted); font-size: .88rem; font-weight: 700; }
-  .call-top .unit-chip { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  .call-top .unit-chip span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .call-head { text-align: center; margin: 14px 0 14px; }
-  .call-head .avatar { width: 64px; height: 64px; margin: 0 auto 8px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(150deg, #44546f, #1d2636); }
-  .call-head .avatar svg { width: 32px; height: 32px; fill: #fff; }
-  .call-name { font-size: 1.45rem; font-weight: 600; }
-  .call-status { color: var(--muted); font-variant-numeric: tabular-nums; }
-  #call-state[data-state="in-call"] { color: var(--ok); }
-  .call-incident .loc { font-size: 1.35rem; margin: 6px 0 2px; }
-  .call-incident .summary { font-size: 1rem; }
-  .call-incident .hurt { font-size: 1rem; }
-  .captions-label { margin: 16px 6px 8px; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-  #screen-call { height: 100dvh; min-height: 560px; }
-  #transcript { flex: 1; min-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 2px 2px 8px; }
-  #transcript:empty::before { content: "The briefing appears here as it is spoken."; margin: auto; color: var(--muted); text-align: center; }
-  .row { max-width: 88%; align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; }
+  /* Briefing: a call in progress */
+  #screen-call { height: var(--vh); min-height: 560px; }
+  .call-head { text-align: center; padding: 10px 0 16px; }
+  .call-unit { font-size: 13px; color: var(--label-2); min-height: 1.3em; }
+  .call-name { margin-top: 6px; font-size: 34px; font-weight: 700; letter-spacing: .011em; line-height: 1.12; }
+  .call-status { margin-top: 4px; font-size: 20px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .call-incident .loc { font-size: 20px; }
+  .call-incident .summary, .call-incident .hurt, .call-incident .req { font-size: 15px; }
+  .captions { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 12px; border-radius: 22px; overflow: hidden; background: var(--material); -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); }
+  .captions-head { display: flex; align-items: center; gap: 7px; padding: 10px 16px 8px; font-size: 13px; font-weight: 600; color: var(--label-2); border-bottom: .5px solid var(--separator); }
+  .captions-head svg { width: 17px; height: 17px; fill: currentColor; }
+  #transcript { flex: 1; min-height: 90px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 12px; scrollbar-width: none; }
+  #transcript::-webkit-scrollbar { display: none; }
+  #transcript:empty::before { content: "The briefing appears here as it is spoken."; margin: auto; color: var(--label-3); font-size: 15px; text-align: center; }
+  .row { max-width: 84%; align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; animation: arrive .22s ease-out both; }
   .row.caller { align-self: flex-end; align-items: flex-end; }
-  .row .who { margin: 0 8px 3px; color: var(--muted); font-size: .7rem; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
-  .row .text { background: var(--glass-2); padding: 9px 14px; border-radius: 20px 20px 20px 6px; font-size: 1.12rem; line-height: 1.35; overflow-wrap: anywhere; }
-  .row.caller .text { background: var(--accent); color: var(--on-accent); border-radius: 20px 20px 6px 20px; }
-  .row .text.pending { opacity: .6; }
-  .call-controls { display: flex; justify-content: center; gap: 48px; padding-top: 14px; }
+  .row .who { margin: 0 14px 2px; font-size: 11px; color: var(--label-2); }
+  .row .text { padding: 8px 14px; border-radius: 19px; background: var(--bubble); font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+  .row.caller .text { background: var(--blue); }
+  .row .text.pending { color: var(--label-2); }
+  .call-controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; column-gap: 34px; padding-top: 16px; }
+  .call-controls .mute { justify-self: end; }
 
-  @keyframes ripple { from { transform: scale(1); opacity: .85; } to { transform: scale(1.6); opacity: 0; } }
-  @keyframes callpulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 100% { box-shadow: 0 0 0 22px rgba(34, 197, 94, 0); } }
-  @keyframes wiggle { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
+  @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
   @keyframes blink { 50% { opacity: .3; } }
-  @media (max-width: 380px) { .clock { font-size: 3.8rem; } .loc { font-size: 1.5rem; } }
+  @media (max-width: 380px) { .clock { font-size: 84px; } .incoming-title, .call-name { font-size: 30px; } }
+  @media (max-height: 760px) {
+    .emblem.lg { --s: 96px; } .emblem.xl { --s: 132px; } .incoming { padding: 14px 0 12px; } .incoming-from { margin-bottom: 12px; }
+    .brand { margin: 4vh 0 22px; } .clock { font-size: 80px; }
+  }
+  /* Laptop: the phone as a panel in the middle of the screen. */
+  @media (min-width: 700px) {
+    body { display: grid; place-items: center; min-height: 100dvh; }
+    main { --vh: min(860px, calc(100dvh - 60px)); width: 400px; min-height: 0; height: var(--vh); overflow: hidden auto; scrollbar-width: none; border-radius: 54px; box-shadow: 0 0 0 10px #161618, 0 0 0 11.5px #3c3c40, 0 40px 90px rgba(0, 0, 0, .7); }
+    main::-webkit-scrollbar { display: none; }
+    .screen { padding: 34px 24px 34px; }
+  }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <main>
   <section id="screen-form" class="screen">
-    <div class="form-top"><span>FloodLink</span><span class="sim">Simulation</span></div>
     <header class="brand">
       <span class="emblem-slot" data-emblem="current" data-size="xl"></span>
-      <h1 id="form-title">Responder duty phone</h1>
+      <h1 id="form-title">Responder Duty Phone</h1>
       <p id="form-sub">Bangkok emergency dispatch</p>
     </header>
     <form id="duty-form" novalidate>
-      <label class="field" for="name">Your name</label>
-      <input type="text" id="name" autocomplete="name" maxlength="40" placeholder="e.g. Somchai" required>
+      <div class="group">
+        <div class="cell"><label for="name">Name</label><input type="text" id="name" autocomplete="off" maxlength="40" placeholder="Required" required></div>
+      </div>
       <fieldset id="agency-field">
         <legend>Agency</legend>
-        <div class="agencies">
-          <label class="agency-opt"><input type="radio" name="agency" value="police"><span class="emblem-slot" data-emblem="police" data-size="sm"></span><span class="name">Police</span><span class="num">191</span></label>
-          <label class="agency-opt"><input type="radio" name="agency" value="rescue"><span class="emblem-slot" data-emblem="rescue" data-size="sm"></span><span class="name">Rescue center</span><span class="num">199</span></label>
+        <div class="group agencies">
+          <label class="cell agency-opt"><input type="radio" name="agency" value="police"><span class="emblem-slot" data-emblem="police" data-size="sm"></span><span class="name">Police</span><span class="num">191</span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></label>
+          <label class="cell agency-opt"><input type="radio" name="agency" value="rescue"><span class="emblem-slot" data-emblem="rescue" data-size="sm"></span><span class="name">Rescue center</span><span class="num">199</span><svg class="check" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></label>
         </div>
       </fieldset>
-      <button type="submit" class="primary" id="go">Go on duty</button>
+      <button type="submit" class="primary" id="go">Go on Duty</button>
       <p class="hint">Keep this page open with the screen on. Use earphones for briefings.</p>
       <p class="hint" id="switch-agency" hidden><a href="/officer">Choose another agency</a></p>
       <div id="form-notice" class="notice" role="alert"></div>
@@ -206,37 +214,39 @@
 
   <section id="screen-duty" class="screen" hidden>
     <header class="topbar">
-      <span class="emblem-slot" data-emblem="current" data-size="sm"></span>
       <div class="who">
         <div class="duty-title" id="duty-title">On duty</div>
         <div class="conn" id="conn" data-state="connecting"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
       </div>
-      <button class="ghost" id="off">Go off duty</button>
+      <button class="ghost" id="off">Go Off Duty</button>
     </header>
     <div id="banner" class="notice" role="alert"></div>
     <div id="cards" aria-live="assertive"></div>
     <div id="idle" class="standby">
-      <span class="emblem-slot" data-emblem="current" data-size="xl"></span>
-      <div class="unit" id="standby-unit"></div>
-      <div class="clock" id="clock">--:--</div>
       <div class="date" id="date"></div>
-      <div class="waiting"><strong>Waiting for dispatch</strong><span id="idle-text">Your phone rings here when your agency is dispatched.</span></div>
+      <div class="clock" id="clock">--:--</div>
+      <span class="emblem-slot" data-emblem="current" data-size="xl"></span>
+      <div class="note">
+        <span class="emblem-slot" data-emblem="current" data-size="sm"></span>
+        <div class="note-text">
+          <div class="note-top"><strong id="standby-name"></strong><span id="standby-unit"></span></div>
+          <div class="note-body">On duty. <span id="idle-text">Your phone rings here when your agency is dispatched.</span></div>
+        </div>
+      </div>
     </div>
   </section>
 
   <section id="screen-call" class="screen" hidden>
-    <div class="call-top">
-      <span class="unit-chip"><span class="emblem-slot" data-emblem="current" data-size="xs"></span><span id="call-unit"></span></span>
-      <span class="sim">Simulation</span>
-    </div>
     <header class="call-head">
-      <div class="avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h4v1h-7v2h6c1.66 0 3-1.34 3-3V10c0-4.97-4.03-9-9-9z"/></svg></div>
-      <div class="call-name">Dispatch AI</div>
-      <div class="call-status"><span id="call-state" data-state="connecting">Connecting…</span> <span id="call-timer"></span></div>
+      <div class="call-unit" id="call-unit"></div>
+      <div class="call-name">FloodLink Dispatch</div>
+      <div class="call-status"><span id="call-state" data-state="connecting">connecting…</span><span id="call-timer"></span></div>
     </header>
     <div id="call-incident" class="incident call-incident"></div>
-    <div class="captions-label">Live captions</div>
-    <section id="transcript" aria-live="polite"></section>
+    <div class="captions">
+      <div class="captions-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z"/></svg>Live Captions</div>
+      <section id="transcript" aria-live="polite"></section>
+    </div>
     <div class="call-controls">
       <button class="ctl mute" id="mute" aria-pressed="false">
         <span class="disc">
@@ -245,9 +255,9 @@
         </span>
         <span>Mute</span>
       </button>
-      <button class="ctl hang" id="hangup">
+      <button class="ctl hang" id="hangup" aria-label="Hang up">
         <span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg></span>
-        <span>Hang up</span>
+        <span>End</span>
       </button>
     </div>
   </section>
@@ -267,6 +277,7 @@ const RING_CYCLE_MS = 2600;
 const STOPPED_LINGER_MS = 6000;
 const EMBLEM_FILES = { police: "/web/img/police.png", rescue: "/web/img/rescue.png" };
 const emblemSrc = {}; // agency -> image URL, once that image has loaded
+const PRESET_NAMES = { police: "Roberto", rescue: "Alonso" }; // demo responders; the name stays editable
 
 const PHONE_PATH = "M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z";
 const HEADSET_PATH = "M12 1c-4.97 0-9 4.03-9 9v7c0 1.66 1.34 3 3 3h3v-8H5v-2c0-3.87 3.13-7 7-7s7 3.13 7 7v2h-4v8h4v1h-7v2h6c1.66 0 3-1.34 3-3V10c0-4.97-4.03-9-9-9z";
@@ -310,19 +321,18 @@ function incidentHtml(incident, agency) {
 function incomingTitle(incident, agency) {
   const a = assignmentFor(incident, agency);
   const req = a && a.requested_by;
-  return req ? `Request from ${agencyLabel(req.agency)}` : "Incoming dispatch call";
+  return req ? `request from ${agencyLabel(req.agency)}` : "incoming call";
 }
 
 function cardHtml(card, agency) {
   const inc = card.incident;
   if (card.status === "ringing") {
     return `<article class="card ringing" data-id="${esc(inc.id)}">
-      <div class="lightbar" aria-hidden="true"><i></i><i></i></div>
-      <div class="incoming">
-        ${emblemHtml(agency, "lg", true)}
-        <div class="incoming-title">${esc(incomingTitle(inc, agency))}</div>
-        <div class="incoming-from">FloodLink dispatch AI · ${esc(inc.id)}</div>
-      </div>
+      <header class="incoming">
+        <div class="incoming-title">FloodLink Dispatch</div>
+        <div class="incoming-from">${esc(incomingTitle(inc, agency))}</div>
+        ${emblemHtml(agency, "lg")}
+      </header>
       <div class="incident">${incidentHtml(inc, agency)}</div>
       <div class="answer-row">
         <button class="ctl answer" data-answer="${esc(inc.id)}"><span class="disc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${PHONE_PATH}"/></svg></span><span>Answer</span></button>
@@ -346,7 +356,7 @@ if (typeof document !== "undefined") boot();
 
 async function boot() {
   const { startCall, createTranscript } = await import("/web/voice.js");
-  const STORE_KEY = "bkk-dispatch-responder";
+  const STORE_KEY = "floodlink-responder"; // { agency, names: { police, rescue } }
   // /police and /rescue lock the agency; /officer lets the responder choose.
   const PATH_AGENCY = { "/police": "police", "/rescue": "rescue" }[location.pathname.replace(/\/+$/, "")] || null;
   const $ = (id) => document.getElementById(id);
@@ -355,7 +365,7 @@ async function boot() {
     form: $("duty-form"), name: $("name"), formNotice: $("form-notice"), formTitle: $("form-title"), formSub: $("form-sub"),
     agencyField: $("agency-field"), switchAgency: $("switch-agency"),
     dutyTitle: $("duty-title"), conn: $("conn"), connText: $("conn-text"), off: $("off"),
-    banner: $("banner"), cards: $("cards"), idle: $("idle"), standbyUnit: $("standby-unit"), idleText: $("idle-text"),
+    banner: $("banner"), cards: $("cards"), idle: $("idle"), standbyName: $("standby-name"), standbyUnit: $("standby-unit"), idleText: $("idle-text"),
     clock: $("clock"), date: $("date"),
     callUnit: $("call-unit"), callIncident: $("call-incident"), callState: $("call-state"), callTimer: $("call-timer"),
     transcript: $("transcript"), hangup: $("hangup"), mute: $("mute"), audio: $("remote-audio"),
@@ -375,6 +385,8 @@ async function boot() {
   const cards = new Map();   // incident id -> { incident, status: ringing|answering|stopped, note, stopInfo, reRung, removeTimer }
   let baseTitle = document.title;
   let lastCardsHtml = "";
+  let savedNames = {};       // agency -> name this device used last
+  let nameEdited = false;    // the responder typed a name, so presets stop overwriting it
 
   // ---- Agency look ----
   function chosenAgency() {
@@ -397,12 +409,13 @@ async function boot() {
     if (agency) document.body.dataset.agency = agency;
     else delete document.body.dataset.agency;
     const info = AGENCIES[agency];
-    ui.formTitle.textContent = info ? info.phone : "Responder duty phone";
-    ui.formSub.textContent = info ? `${unitLabel(agency)} · Bangkok emergency dispatch` : "Bangkok emergency dispatch";
+    ui.formTitle.textContent = info ? info.label : "Responder Duty Phone";
+    ui.formSub.textContent = info ? `Bangkok emergency dispatch · ${info.number}` : "Bangkok emergency dispatch";
     ui.standbyUnit.textContent = unitLabel(agency);
     ui.idleText.textContent = info ? info.idle : "Your phone rings here when your agency is dispatched.";
     baseTitle = info ? `${info.phone} · FloodLink` : "Responder duty phone · FloodLink";
     if (!ringTimer) document.title = baseTitle;
+    if (!me && !nameEdited) ui.name.value = savedNames[agency] || PRESET_NAMES[agency] || "";
     refreshEmblems();
   }
 
@@ -415,9 +428,10 @@ async function boot() {
   // Saved name and agency
   try {
     const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
-    if (saved && saved.name) ui.name.value = saved.name;
+    if (saved && saved.names && typeof saved.names === "object") savedNames = saved.names;
     if (!PATH_AGENCY && saved && AGENCIES[saved.agency]) ui.form.querySelector(`input[value="${saved.agency}"]`).checked = true;
   } catch {}
+  ui.name.addEventListener("input", () => { nameEdited = true; });
   if (PATH_AGENCY) {
     ui.form.querySelector(`input[value="${PATH_AGENCY}"]`).checked = true;
     ui.agencyField.hidden = true;
@@ -659,7 +673,9 @@ async function boot() {
     if (!agency) { notice(ui.formNotice, "Choose your agency."); return; }
     notice(ui.formNotice, "");
     me = { name, agency };
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(me)); } catch {}
+    savedNames = { ...savedNames, [agency]: name };
+    nameEdited = false;
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ agency, names: savedNames })); } catch {}
 
     // All of this runs inside the tap, which browsers require for audio, mic and wake lock.
     ensureAudio();
@@ -674,6 +690,7 @@ async function boot() {
 
     applyAgency();
     ui.dutyTitle.textContent = me.name;
+    ui.standbyName.textContent = me.name;
     ui.callUnit.textContent = `${unitLabel(me.agency)} · ${me.name}`;
     lastCardsHtml = "";
     render();
@@ -702,7 +719,7 @@ async function boot() {
 
   function setCallState(state) {
     ui.callState.dataset.state = state;
-    ui.callState.textContent = { connecting: "Connecting…", "in-call": "In briefing ·" }[state] || state;
+    ui.callState.textContent = { connecting: "connecting…", "in-call": "" }[state] ?? state;
     clearInterval(callTimerId);
     ui.callTimer.textContent = "";
     if (state === "in-call") {
