@@ -18,6 +18,8 @@ const AGENCY = {police: "Police 191", rescue: "Rescue center 199"};
 const AGENCY_SHORT = {police: "Police", rescue: "Rescue center"};
 // Replay speed for testers: ?speed=4 runs the two-minute replay in 30 s. Live mode ignores it.
 const SPEED = Math.min(20, Math.max(0.25, Number(params.get("speed")) || 1));
+// Live is the default: the page waits for real calls from the naga server. The simulated demo runs only on request (?mode=replay).
+const MODE = params.get("mode") === "replay" || params.get("feed") === "replay" ? "replay" : "live";
 const STYLES = {
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   night: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
@@ -300,10 +302,12 @@ function startReplay(scenario) {
 }
 
 function connectLive() {
-  if (location.protocol === "file:" || params.get("feed") === "replay") return;
+  if (MODE !== "live") return;
+  if (location.protocol === "file:") { setFeed("offline"); render(); return; }
   let source;
-  try { source = new EventSource(params.get("events") || "/api/events?role=dashboard"); } catch { return; }
+  try { source = new EventSource(params.get("events") || "/api/events?role=dashboard"); } catch { setFeed("offline"); render(); return; }
   let opened = false;
+  source.onopen = () => { if (state.feed !== "live") { setFeed("live"); render(); } };
   source.onmessage = (event) => {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
@@ -331,7 +335,13 @@ function connectLive() {
     if (msg.type === "duty") state.onDuty = msg.responders || [];
     render();
   };
-  source.onerror = () => { if (!opened) source.close(); else setFeed("live-lost"); };
+  source.onerror = () => {
+    // Once connected, EventSource reconnects by itself. Before that (no server, or a static server answering 404), retry every few seconds.
+    if (opened || source.readyState === EventSource.CONNECTING && state.feed === "live") { setFeed("live-lost"); return; }
+    source.close();
+    if (state.feed !== "offline") { setFeed("offline"); render(); }
+    setTimeout(connectLive, 4000);
+  };
 }
 
 function geocode(text) {
@@ -398,10 +408,11 @@ function maskNumbers(text) {
     return `${d.slice(0, 3)} ••• ${d.slice(-4)}`;
   });
 }
+const FEED_LABEL = {live: "Live", "live-lost": "Reconnecting…", connecting: "Connecting…", offline: "Server offline"};
 function setFeed(feed) {
   state.feed = feed;
-  $("feed-status").dataset.feed = feed === "live" ? "live" : feed === "live-lost" ? "lost" : "replay";
-  $("feed-label").textContent = feed === "live" ? "Live" : feed === "live-lost" ? "Reconnecting…" : SPEED !== 1 ? `Replay ×${SPEED}` : "Replay";
+  $("feed-status").dataset.feed = feed === "live-lost" ? "lost" : feed;
+  $("feed-label").textContent = FEED_LABEL[feed] || (SPEED !== 1 ? `Replay ×${SPEED}` : "Replay");
   // The Simulation stamp marks the replay only. Live calls come from the FloodLink server.
   const stamp = document.querySelector(".stamp-sim");
   if (stamp) stamp.style.display = feed === "replay" ? "" : "none";
@@ -621,9 +632,11 @@ function responseSteps(id, f) {
     done.push({state: "done", b: "Police alerted", s: police.status === "ringing" ? "Phone ringing" : "", t: at(police, "ringing") || first(police)});
     if (police.status === "unanswered") done.push({state: "bad", b: "Police did not answer", s: "Not re-dispatched automatically", t: at(police, "unanswered")});
     else if (police.status === "declined") done.push({state: "bad", b: "Police declined", s: police.reason || "No reason given", t: at(police, "declined")});
-    else if (["in_briefing", "accepted"].includes(police.status)) done.push({state: "done", b: "Officer briefed", s: police.name || "", t: at(police, "in_briefing") || at(police, "accepted")});
+    else if (["in_briefing", "accepted", "handed_over"].includes(police.status)) done.push({state: "done", b: "Officer briefed", s: police.name || "", t: at(police, "in_briefing") || at(police, "accepted") || at(police, "handed_over")});
     else pending.push({state: "todo", b: "Officer briefed", s: ""});
     if (police.status === "accepted") done.push({state: "done", b: "Police on the way", s: [police.name, eta(police)].filter(Boolean).join(" · "), t: at(police, "accepted")});
+    // The officer passed the incident to the rescue center instead of attending (status handed_over on main).
+    if (police.status === "handed_over") done.push({state: "done", b: "Handed over to the Rescue center", s: police.name || "", t: at(police, "handed_over")});
   }
   // A second agency, rung only because a responder asked for it.
   if (escalation) {
@@ -717,7 +730,20 @@ function stepHTML(s) {
     <div class="step-text"><b>${esc(s.b)}</b>${s.s ? `<span>${esc(s.s)}</span>` : ""}</div>${s.t ? `<time>${hm(s.t)}</time>` : "<span></span>"}</div>`;
 }
 
+function offlineHTML() {
+  const connecting = state.feed === "connecting";
+  return `<div class="sit-head"><p class="sit-meta"><span class="sev">${connecting ? "Connecting" : "Offline"}</span></p>
+    <p class="sit-title">${connecting ? "Connecting to the naga server" : "Waiting for the naga server"}</p>
+    <p class="sit-where">Live calls appear here once the server is running.</p></div>
+    <section class="sit-section"><h3>To go live</h3><div class="keypoints">
+      <div class="kp"><b>Start the server</b><span>uv run python -m codex_hack</span></div>
+      <div class="kp"><b>Open this page from it</b><span>http://localhost:8000/web/command/</span></div>
+    </div></section>
+    <p class="idle-line">This page retries on its own. To rehearse without calls, use <b>Demo replay</b> at the top.</p>`;
+}
+
 function idleHTML() {
+  if (MODE === "live" && (state.feed === "offline" || state.feed === "connecting")) return offlineHTML();
   const calls = cityCalls();
   const top = squares(calls)[0];
   const duty = Array.isArray(state.onDuty) ? state.onDuty : null;
@@ -1261,6 +1287,12 @@ function wire() {
   $("globe-view").addEventListener("click", () => map?.flyTo({center: [100.5, 13.7], zoom: 1.8, duration: reduceMotion ? 0 : 2600}));
   $("theme").addEventListener("click", () => applyTheme(state.theme === "light" ? "night" : "light"));
   $("restart").addEventListener("click", () => location.reload());
+  $("mode").addEventListener("click", () => {
+    const next = new URLSearchParams(location.search);
+    if (MODE === "live") next.set("mode", "replay");
+    else { next.delete("mode"); next.delete("feed"); next.delete("speed"); }
+    location.search = next.toString();
+  });
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, textarea")) return;
     const calls = focusCalls();
@@ -1291,11 +1323,18 @@ async function main() {
   wire();
   startClock();
   applyTheme(state.theme);
-  setFeed("replay");
+  const mode = $("mode");
+  mode.textContent = MODE === "live" ? "Demo replay" : "Go live";
+  mode.title = MODE === "live" ? "Play the simulated demo instead of live calls" : "Stop the simulation and wait for real calls";
+  $("restart").hidden = MODE !== "replay";
+  setFeed(MODE === "replay" ? "replay" : "connecting");
   try {
+    // The scenario file also holds the map grid, so live mode loads it too, without playing any simulated call.
     const res = await fetch("scenario.json", {cache: "no-store"});
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    startReplay(await res.json());
+    const scenario = await res.json();
+    if (MODE === "replay") startReplay(scenario);
+    else { state.grid = scenario.grid; state.onDuty = []; }
   } catch {
     $("situation-body").innerHTML = '<p class="fine">The scenario could not load. Run scripts/build_command_scenario.py and serve the web folder over HTTP.</p>';
     return;

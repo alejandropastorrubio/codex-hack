@@ -9,7 +9,7 @@ from typing import Literal
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import BaseModel, ValidationError
@@ -311,6 +311,11 @@ def create_app(
     @app.get("/dashboard")
     async def dashboard_page() -> FileResponse:
         return FileResponse(WEB_DIR / "dashboard.html")
+
+    @app.get("/command")
+    async def command_page() -> RedirectResponse:
+        # Police command dashboard (add-police-command-dashboard); its assets load relative to /web/command/.
+        return RedirectResponse("/web/command/index.html")
 
     app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
 
