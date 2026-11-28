@@ -111,6 +111,13 @@ class IncidentStore:
         self._calls: dict[str, tuple[str, str | None]] = {}  # call_id -> (incident_id, agency or None for caller)
         self._counter = 0
 
+    def reset(self) -> None:
+        """Forget every incident and call, and number from INC-1 again (a new demo run)."""
+        self.incidents.clear()
+        self._pending.clear()
+        self._calls.clear()
+        self._counter = 0
+
     # Lookups
 
     def get(self, incident_id: str) -> Incident | None:

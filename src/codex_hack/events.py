@@ -96,6 +96,17 @@ class Broadcaster:
                     "taken_by": assignment.responder,
                 })
 
+    def publish_reset(self) -> None:
+        """After the store is cleared: dashboards get an empty snapshot, ringing phones stop."""
+        snapshot = {"type": "snapshot", "incidents": [], "responders": self.responders()}
+        for sub in self.subscribers:
+            if sub.role != "officer":
+                sub.queue.put_nowait(snapshot)
+                continue
+            for incident_id in list(sub.ringing):
+                sub.queue.put_nowait({"type": "ring_stop", "incident_id": incident_id, "reason": "reset", "taken_by": None})
+            sub.ringing.clear()
+
     def _publish_duty(self) -> None:
         message = {"type": "duty", "responders": self.responders()}
         for sub in self.subscribers:
