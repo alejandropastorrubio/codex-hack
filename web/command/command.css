@@ -537,6 +537,11 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 .eta-ring.police .eta-prog { stroke: #2f6bde; }
 :root[data-theme="night"] .eta-ring.police .eta-prog { stroke: #7aa8ff; }
 .vehicle.police.dispatched { width: 18px; height: 32px; }
+/* Simulated data: a station is just its disc (name on hover), no tag or pulse. */
+.beacon.simple { width: 44px; height: 44px; }
+.beacon.simple .beacon-tag, .beacon.simple .beacon-ring { display: none; }
+.beacon.simple .beacon-disc { width: 40px; height: 40px; box-shadow: 0 0 0 2.5px #fff, 0 4px 12px rgb(0 0 0 / .28); }
+.beacon.simple .beacon-disc svg { width: 22px; height: 22px; }
 /* City view: beacons shrink to their disc so several stations do not crowd the overview. */
 .fleet-hidden .beacon-tag, .fleet-hidden .beacon-ring { display: none; }
 .fleet-hidden .beacon-body { transform: scale(.55); }

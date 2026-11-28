@@ -10,7 +10,9 @@
                            confirmed arrival). Several vehicles can be on the way at once, to different points.
    - the same responder accepts again (the on-duty officer takes a second incident) -> the same vehicle goes on, from
                            where it is, to the new point.
-   Live data: the camera goes where each step happens, with sound. Simulated data: a still snapshot, no camera or sound. */
+   Live data: the camera goes where each step happens, with sound. Simulated data: a still, simple snapshot of the main
+   story only (the on-duty officer and rescue crew, their two stations and vehicles): no patrols, no station labels,
+   no camera moves or sound, so anyone can read it at a glance. */
 
 const fleet = (() => {
   const PATROL_SPEED = 13;      // m/s, about 47 km/h: visibly moving at street zoom without racing
@@ -155,7 +157,7 @@ const fleet = (() => {
     const key = `${kind}:${s.name}`;
     if (beacons.has(key)) return beacons.get(key);
     const el = document.createElement("div");
-    el.className = `beacon ${kind}`;
+    el.className = `beacon ${kind}${still ? " simple" : ""}`;
     el.innerHTML = `<div class="beacon-body">
       <span class="beacon-ring"></span><span class="beacon-ring"></span><span class="beacon-ring"></span>
       <span class="beacon-disc"><svg viewBox="0 0 24 24" aria-hidden="true">${kind === "police" ? BADGE : FIRE}</svg></span>
@@ -328,15 +330,18 @@ const fleet = (() => {
     const desk = deskIncidents();
     const fresh = [];
     const marks = [];
+    // The snapshot keeps to the main story: only the lines answered by the people on duty.
+    const duty = new Set((state.onDuty || []).map((r) => r.name));
     for (const d of desk) {
       for (const a of d.inc.agencies || []) {
+        if (still && !duty.has(responderOf(a))) continue;
         const kind = kindOf(a.agency);
         const key = `${d.id}:${a.agency}`;
         if (!stationsOf(kind).length || (a.status === "no_unit" && kind === "police")) continue;
         const point = pointAt(d, a.status === "accepted" ? acceptedAtOf(a) : Infinity);
         const s = stationFor(kind, a, point);
         if (!s) continue;
-        if (kind === "fire" && !fireShown) {
+        if (kind === "fire" && !fireShown && !still) {
           fireShown = true;
           for (const f of data.fire_stations) stationMarker("fire", f);
           (data.fire_loops || []).forEach((coords, i) => addUnit("fire", coords, {offset: i * 700}));
@@ -345,7 +350,8 @@ const fleet = (() => {
         const due = trip?.due && !trip.superseded;
         const text = due ? "Estimate reached" : ((kind === "police" ? POLICE_TEXT : FIRE_TEXT)[a.status] || (() => "Alerted"))(a);
         marks.push({b: beacon(kind, s), at: lastAt(a), text, mode: modeOf(a.status), km: fmtKm(meters(point, lngLatOf(s))), kind});
-        if (a.status === "ringing" || a.status === "in_briefing") links.set(key, {coords: [point, lngLatOf(s)], kind, active: true});
+        if (still) links.delete(key);
+        else if (a.status === "ringing" || a.status === "in_briefing") links.set(key, {coords: [point, lngLatOf(s)], kind, active: true});
         else if (a.status === "handed_over") links.set(key, {coords: [point, lngLatOf(s)], kind, active: false});
         else links.delete(key);
         const step = `${key}:${a.status}`;
@@ -485,8 +491,11 @@ const fleet = (() => {
         if (!res.ok) return;
         data = await res.json();
       } catch { return; }
-      for (const s of data.police_stations || []) stationMarker("police", s);
-      (data.police_loops || []).forEach((coords, i) => addUnit("police", coords, {offset: i * 900}));
+      // Patrols and every station's icon give the live map texture; the snapshot leaves them out to stay simple.
+      if (!still) {
+        for (const s of data.police_stations || []) stationMarker("police", s);
+        (data.police_loops || []).forEach((coords, i) => addUnit("police", coords, {offset: i * 900}));
+      }
       // A hand on the map wins: dragging or zooming pauses the camera for a while.
       const hold = () => { cam.userUntil = Date.now() + 12_000; };
       map.on("dragstart", hold);
