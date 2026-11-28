@@ -13,7 +13,9 @@
  *     to that header if present, so the agent speaks first.
  *   Returns the handle synchronously, so the page can hang up while still
  *   connecting. (Awaiting it is harmless.) The handle is
- *     { hangup(), state }   hangup stops the mic tracks and closes the call.
+ *     { hangup(), mute(on), muted, state }
+ *   hangup stops the mic tracks and closes the call; mute(true) silences the
+ *   microphone without ending the call, mute(false) turns it back on.
  *   Callbacks (all optional):
  *     onState(state, info)  state is one of
  *         "connecting"   right away
@@ -65,8 +67,15 @@ export function startCall({ endpoint, audioEl = null, onEvent = () => {}, onStat
     emit(next, info);
   }
 
+  let muted = false;
   const handle = {
     hangup() { finish("ended"); },
+    mute(on) {
+      muted = Boolean(on);
+      if (mic) mic.getAudioTracks().forEach((track) => { track.enabled = !muted; });
+      return muted;
+    },
+    get muted() { return muted; },
     get state() { return state; },
   };
 
@@ -85,6 +94,7 @@ export function startCall({ endpoint, audioEl = null, onEvent = () => {}, onStat
     }
     if (finished) { stream.getTracks().forEach((track) => track.stop()); return; }
     mic = stream;
+    if (muted) stream.getAudioTracks().forEach((track) => { track.enabled = false; });
     if (onMicReady) { try { onMicReady(); } catch (err) { console.error("onMicReady", err); } }
 
     const peer = new RTCPeerConnection();
