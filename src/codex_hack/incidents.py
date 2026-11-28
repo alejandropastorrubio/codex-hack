@@ -5,9 +5,9 @@ from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
-Agency = Literal["police", "ambulance", "fire"]
-AGENCIES: tuple[Agency, ...] = ("police", "ambulance", "fire")
-AGENCY_LABELS = {"police": "Police (191)", "ambulance": "Ambulance (1669)", "fire": "Fire and rescue (199)"}
+Agency = Literal["police", "rescue"]
+AGENCIES: tuple[Agency, ...] = ("police", "rescue")
+AGENCY_LABELS = {"police": "Police (191)", "rescue": "Rescue center (199)"}
 INCIDENT_TYPES = ("flood", "fire", "medical", "crime", "traffic", "other")
 FINAL_STATUSES = {"accepted", "declined", "unanswered", "no_unit"}
 

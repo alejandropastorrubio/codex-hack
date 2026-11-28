@@ -20,9 +20,9 @@ The dashboard SHALL list incidents newest first and show a new incident within 2
 ### Requirement: Dashboard shows each agency's status
 Each incident SHALL show one status line per dispatched agency: ringing, in briefing, accepted, declined, unanswered or no unit available. Accepted lines SHALL show the responder's name and arrival time. Declined lines SHALL show the reason. Escalated agencies SHALL show who requested them.
 
-#### Scenario: Escalation from police to fire
-- **WHEN** police answers, requests fire, and fire accepts with an arrival time of 5 minutes
-- **THEN** the incident shows a police line in briefing or accepted, and a fire line "requested by Somchai" moving from ringing to in briefing to accepted, "5 min"
+#### Scenario: Escalation from police to the rescue center
+- **WHEN** police answers, requests the rescue center, and it accepts with an arrival time of 5 minutes
+- **THEN** the incident shows a police line in briefing or accepted, and a rescue center line "requested by Somchai" moving from ringing to in briefing to accepted, "5 min"
 
 ### Requirement: Dashboard shows the conversations
 Each incident SHALL show every caller conversation and every briefing conversation as transcripts that update while the calls are in progress.
@@ -35,8 +35,8 @@ Each incident SHALL show every caller conversation and every briefing conversati
 The dashboard SHALL list on-duty responders grouped by agency, and update the list when responders go on or off duty.
 
 #### Scenario: Responder joins
-- **WHEN** a responder goes on duty for fire
-- **THEN** their name appears under fire on the dashboard without a reload
+- **WHEN** a responder goes on duty for the rescue center
+- **THEN** their name appears under the rescue center on the dashboard without a reload
 
 ### Requirement: Dashboard opened late shows current state
 A dashboard opened after incidents exist SHALL show every incident in its current state, with its transcripts so far, and the current on-duty list.

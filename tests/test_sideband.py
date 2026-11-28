@@ -75,7 +75,7 @@ def test_system_message_waits_for_active_response():
         task = asyncio.create_task(session.run())
         conn.push(ev("response.created"))
         await settle()
-        delivered = await session.send_system("Dispatch update: fire accepted, 5 minutes.")
+        delivered = await session.send_system("Dispatch update: rescue accepted, 5 minutes.")
         queued = list(conn.sent)
         conn.push(ev("response.done"))
         await settle()
@@ -87,7 +87,7 @@ def test_system_message_waits_for_active_response():
     delivered, queued, conn, after_close = asyncio.run(scenario())
     assert delivered is True and queued == []
     assert conn.sent_types() == ["conversation.item.create:message:system", "response.create"]
-    assert "fire accepted" in conn.sent[0]["item"]["content"][0]["text"]
+    assert "rescue accepted" in conn.sent[0]["item"]["content"][0]["text"]
     assert after_close is False
 
 

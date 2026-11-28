@@ -47,7 +47,7 @@ def test_browser_never_receives_the_key():
     _, client = make()
     _, failing = make(fail=True)
     responses = [
-        client.get("/"), client.get("/officer"), client.get("/police"), client.get("/fire"),
+        client.get("/"), client.get("/officer"), client.get("/police"), client.get("/rescue"),
         client.get("/dashboard"), client.get("/web/voice.js"),
         client.get("/health"),
         client.post("/api/call", content=OFFER, headers=SDP),
@@ -61,9 +61,11 @@ def test_browser_never_receives_the_key():
 
 def test_pages_are_served():
     _, client = make()
-    for path in ("/", "/officer", "/police", "/fire", "/ambulance", "/dashboard", "/web/voice.js"):
+    for path in ("/", "/officer", "/police", "/rescue", "/dashboard", "/web/voice.js"):
         assert client.get(path).status_code == 200, path
     assert client.get("/police").text == client.get("/officer").text
+    for gone in ("/fire", "/ambulance"):
+        assert client.get(gone).status_code == 404, gone
 
 
 def test_officer_stream_needs_name_and_agency():

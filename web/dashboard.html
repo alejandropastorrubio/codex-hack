@@ -9,7 +9,7 @@
     color-scheme: dark;
     --bg: #090c11; --panel: #11161e; --panel-2: #171d27; --line: #232b37; --text: #e9eef5; --muted: #8c98aa; --faint: #5d6878;
     --accent: #7aa7ff;
-    --police: #5b8cff; --ambulance: #2cc4bc; --fire: #ff7a45;
+    --police: #5b8cff; --rescue: #ff7a45;
     --s-ringing: #fbbf24; --s-briefing: #b996ff; --s-accepted: #3ccf7e; --s-declined: #ff6b6b; --s-unanswered: #9aa4b2; --s-nounit: #ff6b6b;
     --on-solid: #0a0d12;
     --caller: #e9eef5; --agent: #b996ff;
@@ -20,7 +20,7 @@
       color-scheme: light;
       --bg: #eceff4; --panel: #ffffff; --panel-2: #f4f6f9; --line: #d8dde5; --text: #0e131a; --muted: #566070; --faint: #8a94a3;
       --accent: #2459d6;
-      --police: #2459d6; --ambulance: #0b8580; --fire: #d9480f;
+      --police: #2459d6; --rescue: #d9480f;
       --s-ringing: #b45309; --s-briefing: #6d35c9; --s-accepted: #15803d; --s-declined: #c62828; --s-unanswered: #5b6470; --s-nounit: #c62828;
       --on-solid: #ffffff;
       --caller: #0e131a; --agent: #6d35c9;
@@ -68,7 +68,7 @@
   .agency li .act.busy { color: var(--s-briefing); font-weight: 700; }
   .agency li .act.enroute { color: var(--s-accepted); font-weight: 700; }
   .agency .none { margin: 0; padding: 0 .8rem .7rem; color: var(--faint); font-size: .9rem; }
-  .a-police { --ag: var(--police); } .a-ambulance { --ag: var(--ambulance); } .a-fire { --ag: var(--fire); }
+  .a-police { --ag: var(--police); } .a-rescue { --ag: var(--rescue); }
 
   /* Incidents */
   .list-head { display: flex; align-items: baseline; justify-content: space-between; }
@@ -180,8 +180,7 @@
 // ---- Pure rendering (no DOM), so it can be checked in node ----
 const AGENCIES = [
   { id: "police", label: "Police", number: "191" },
-  { id: "ambulance", label: "Ambulance", number: "1669" },
-  { id: "fire", label: "Fire & rescue", number: "199" },
+  { id: "rescue", label: "Rescue center", number: "199" },
 ];
 const AGENCY = Object.fromEntries(AGENCIES.map((a) => [a.id, a]));
 const TYPES = { flood: "Flood", fire: "Fire", medical: "Medical", crime: "Crime", traffic: "Traffic", other: "Other" };
@@ -313,7 +312,7 @@ function incidentInnerHtml(incident, view) {
   const first = firstReportAt(incident);
   const injuries = textOf(incident.injuries);
   const callbacks = textOf(incident.callback_numbers);
-  const order = { police: 0, ambulance: 1, fire: 2 };
+  const order = { police: 0, rescue: 1 };
   const asgs = [...(incident.assignments || [])].sort((a, b) => (ms(a.dispatched_at) ?? 0) - (ms(b.dispatched_at) ?? 0) || (order[a.agency] ?? 9) - (order[b.agency] ?? 9));
   const convs = conversations(incident);
   return `<div class="inc-main">
@@ -389,7 +388,7 @@ function boot() {
   const state = { incidents: new Map(), responders: [] };
   const cardEls = new Map();      // incident id -> article
   const incSig = new Map();       // incident id -> JSON of last render
-  const asgStatus = new Map();    // "INC-1|fire" -> last status seen
+  const asgStatus = new Map();    // "INC-1|rescue" -> last status seen
   const convSig = new Map();      // conversation key -> signature
   const convActiveAt = new Map(); // conversation key -> ms of last change
   const userOpen = new Map();     // conversation key -> open state the viewer chose

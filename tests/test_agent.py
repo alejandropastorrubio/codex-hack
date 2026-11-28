@@ -36,3 +36,8 @@ def test_voice_and_turn_detection():
 
 def test_opening_says_the_greeting():
     assert agent.GREETING in agent.opening_instructions()
+
+
+def test_two_agencies_only():
+    agency = agent.REPORT_INCIDENT_TOOL["parameters"]["properties"]["agency"]
+    assert agency["enum"] == ["police", "rescue"]

@@ -39,12 +39,12 @@ def test_dashboard_gets_snapshot_then_incidents():
 def test_officer_gets_only_its_agency_rings():
     broadcaster, store = setup()
     police = broadcaster.subscribe("officer", "police", "Somchai")
-    fire = broadcaster.subscribe("officer", "fire", "Niran")
-    drain(police), drain(fire)
+    rescue = broadcaster.subscribe("officer", "rescue", "Niran")
+    drain(police), drain(rescue)
     incident = flood(store)
     store.add_assignment(incident.id, "police", "ringing")
     assert [e["type"] for e in drain(police)] == ["ring"]
-    assert drain(fire) == []
+    assert drain(rescue) == []
 
 
 def test_ring_resent_on_change_and_stopped_when_taken():
@@ -65,20 +65,20 @@ def test_ring_resent_on_change_and_stopped_when_taken():
 
 def test_ring_stop_on_timeout():
     broadcaster, store = setup()
-    fire = broadcaster.subscribe("officer", "fire", "Niran")
+    rescue = broadcaster.subscribe("officer", "rescue", "Niran")
     incident = flood(store)
-    store.add_assignment(incident.id, "fire", "ringing")
-    drain(fire)
-    store.update_assignment(incident.id, "fire", status="unanswered")
-    assert drain(fire)[-1]["reason"] == "unanswered"
+    store.add_assignment(incident.id, "rescue", "ringing")
+    drain(rescue)
+    store.update_assignment(incident.id, "rescue", status="unanswered")
+    assert drain(rescue)[-1]["reason"] == "unanswered"
 
 
 def test_late_officer_gets_current_rings():
     broadcaster, store = setup()
     incident = flood(store)
-    store.add_assignment(incident.id, "fire", "ringing")
-    fire = broadcaster.subscribe("officer", "fire", "Niran")
-    assert [e["type"] for e in drain(fire)] == ["hello", "ring"]
+    store.add_assignment(incident.id, "rescue", "ringing")
+    rescue = broadcaster.subscribe("officer", "rescue", "Niran")
+    assert [e["type"] for e in drain(rescue)] == ["hello", "ring"]
 
 
 def test_duty_roster_follows_open_streams():
