@@ -354,6 +354,7 @@ function cardHtml(card, agency) {
 
 function stopText(reason, takenBy) {
   if (reason === "unanswered") return "Not answered";
+  if (reason === "reset") return "Cleared for a new run";
   return `Taken by ${takenBy || "another responder"}`;
 }
 

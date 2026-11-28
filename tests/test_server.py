@@ -31,6 +31,18 @@ def test_sdp_round_trip():
     assert sent["session"]["type"] == "realtime"
 
 
+def test_reset_clears_incidents():
+    _, client = make()
+    store = client.app.state.store
+    store.create(call_id="call_1", type="flood", location="Asok junction", summary="Flooded.", injuries="none")
+    assert store.incidents
+    response = client.post("/api/reset")
+    assert response.status_code == 200 and response.json() == {"reset": True}
+    assert not store.incidents
+    incident = store.create(call_id="call_2", type="flood", location="Asok junction", summary="Flooded.", injuries="none")
+    assert incident.id == "INC-1"
+
+
 def test_empty_offer_is_rejected():
     _, client = make()
     assert client.post("/api/call", content="  ", headers=SDP).status_code == 400

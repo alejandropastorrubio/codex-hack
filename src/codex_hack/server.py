@@ -319,6 +319,14 @@ def create_app(
 
     app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
 
+    @app.post("/api/reset")
+    async def reset() -> dict:
+        # Restart the demo: the command dashboard's restart button clears every incident, call and ring.
+        dispatcher.reset()
+        store.reset()
+        broadcaster.publish_reset()
+        return {"reset": True}
+
     @app.get("/health")
     async def health() -> dict:
         return {"ok": True, "model": agent.model(), "transcription": agent.transcribe_model()}

@@ -1308,7 +1308,19 @@ function wire() {
   $("fit-city").addEventListener("click", () => map && fitCity());
   $("globe-view").addEventListener("click", () => map?.flyTo({center: [100.5, 13.7], zoom: 1.8, duration: reduceMotion ? 0 : 2600}));
   $("theme").addEventListener("click", () => applyTheme(state.theme === "light" ? "night" : "light"));
-  $("restart").addEventListener("click", () => location.reload());
+  $("restart").addEventListener("click", async () => {
+    if (MODE !== "live") return location.reload();
+    // Live: clear the server too, so the next caller starts a new incident (INC-1) instead of linking to the old one.
+    if (!confirm("Start a new run? This clears every call and incident on the naga server and on this dashboard.")) return;
+    try {
+      const res = await fetch(params.get("reset") || "/api/reset", {method: "POST"});
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch {
+      alert("Could not reach the naga server, so nothing was cleared. Is it running?");
+      return;
+    }
+    location.reload();
+  });
   for (const b of document.querySelectorAll("[data-mode]")) b.addEventListener("click", () => {
     if (b.dataset.mode === MODE) return;
     const next = new URLSearchParams(location.search);
@@ -1348,7 +1360,9 @@ async function main() {
   startClock();
   applyTheme(state.theme);
   for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === MODE));
-  $("restart").hidden = MODE !== "replay";
+  const restart = $("restart");
+  restart.title = MODE === "live" ? "Start a new run: clear every call and incident" : "Restart the simulation";
+  restart.setAttribute("aria-label", restart.title);
   setFeed(MODE === "replay" ? "replay" : "connecting");
   try {
     // The scenario file also holds the map grid, so live mode loads it too, without playing any simulated call.
