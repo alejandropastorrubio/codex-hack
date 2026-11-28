@@ -1,0 +1,76 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from codex_hack.server import create_app
+from tests.fakes import ANSWER, OFFER, FakeClient, FakeConnector
+
+SECRET = "sk-test-SENTINEL-not-a-real-key-123456"
+SDP = {"Content-Type": "application/sdp"}
+
+
+@pytest.fixture(autouse=True)
+def sentinel_key(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", SECRET)
+
+
+def make(fail: bool = False):
+    fake = FakeClient()
+    fake.realtime.calls.fail = fail
+    return fake, TestClient(create_app(fake, connect=FakeConnector()))
+
+
+def test_sdp_round_trip():
+    fake, client = make()
+    response = client.post("/api/call", content=OFFER, headers=SDP)
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/sdp")
+    assert response.text == ANSWER
+    assert "Bangkok emergency line" in response.headers["x-opening-instructions"]
+    sent = fake.realtime.calls.requests[0]
+    assert sent["sdp"] == OFFER
+    assert sent["session"]["type"] == "realtime"
+
+
+def test_empty_offer_is_rejected():
+    _, client = make()
+    assert client.post("/api/call", content="  ", headers=SDP).status_code == 400
+
+
+def test_upstream_error_returns_502():
+    _, client = make(fail=True)
+    response = client.post("/api/call", content=OFFER, headers=SDP)
+    assert response.status_code == 502
+    assert "could not set up the call" in response.json()["error"]
+
+
+def test_browser_never_receives_the_key():
+    _, client = make()
+    _, failing = make(fail=True)
+    responses = [
+        client.get("/"), client.get("/officer"), client.get("/dashboard"), client.get("/web/voice.js"),
+        client.get("/health"),
+        client.post("/api/call", content=OFFER, headers=SDP),
+        failing.post("/api/call", content=OFFER, headers=SDP),
+        failing.post("/api/officer/call?incident=INC-1&agency=police&name=X", content=OFFER, headers=SDP),
+    ]
+    for response in responses:
+        assert SECRET not in response.text
+        assert SECRET not in str(response.headers)
+
+
+def test_pages_are_served():
+    _, client = make()
+    for path in ("/", "/officer", "/dashboard", "/web/voice.js"):
+        assert client.get(path).status_code == 200, path
+
+
+def test_officer_stream_needs_name_and_agency():
+    _, client = make()
+    assert client.get("/api/events?role=officer&agency=navy&name=X").status_code == 400
+    assert client.get("/api/events?role=officer&agency=police").status_code == 400
+
+
+def test_health_reports_model(monkeypatch):
+    monkeypatch.delenv("REALTIME_MODEL", raising=False)
+    _, client = make()
+    assert client.get("/health").json()["model"] == "gpt-realtime-2.1"

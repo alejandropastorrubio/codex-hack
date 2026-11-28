@@ -4,9 +4,18 @@ version = "0.1.0"
 description = "Codex hackathon project"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.165.0",
+    "openai[realtime]>=3.60.0",
     "python-dotenv>=1.2.4",
+    "uvicorn>=0.54.0",
 ]
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]

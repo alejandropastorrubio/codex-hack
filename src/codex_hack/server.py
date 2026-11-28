@@ -1,0 +1,280 @@
+"""Local server: pages, WebRTC call setup, live incident state and dispatch. The OpenAI key stays here."""
+
+import asyncio
+import logging
+import os
+from pathlib import Path
+from typing import Literal
+
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from openai import AsyncOpenAI, OpenAIError
+from pydantic import BaseModel, ValidationError
+
+from codex_hack import agent
+from codex_hack.briefing import briefing_session_config
+from codex_hack.dispatch import Dispatcher
+from codex_hack.events import Broadcaster
+from codex_hack.incidents import AGENCIES, AGENCY_LABELS, Assignment, Incident, IncidentStore, NotRinging
+from codex_hack.sideband import CallSession, Connect
+
+WEB_DIR = Path(__file__).resolve().parents[2] / "web"
+SETUP_FAILED = {"error": "The voice service could not set up the call."}
+
+log = logging.getLogger("codex_hack")
+
+
+class IncidentReport(BaseModel):
+    incident_type: Literal["flood", "fire", "medical", "crime", "traffic", "other"] = "other"
+    agency: Literal["police", "ambulance", "fire"]
+    location: str
+    summary: str
+    injuries: str = "unknown"
+    callback_number: str | None = None
+    same_incident_id: str | None = None
+
+
+def _call_id(answer) -> str | None:
+    location = answer.response.headers.get("location", "")
+    return location.rstrip("/").rsplit("/", 1)[-1] or None
+
+
+def create_app(
+    client: AsyncOpenAI | None = None, *, connect: Connect | None = None, ring_timeout_s: float | None = None,
+) -> FastAPI:
+    app = FastAPI(title="Bangkok emergency line")
+    app.state.client = client
+
+    def openai_client() -> AsyncOpenAI:
+        if app.state.client is None:
+            app.state.client = AsyncOpenAI()
+        return app.state.client
+
+    def default_connect(call_id: str):
+        return openai_client().realtime.connect(call_id=call_id, max_retries=0)
+
+    broadcaster = Broadcaster()
+    store = IncidentStore(publish=broadcaster.publish_incident)
+    broadcaster.store = store
+    sessions: dict[str, CallSession] = {}
+    tasks: set[asyncio.Task] = set()
+
+    # Relays into live conversations
+
+    async def tell_callers(incident: Incident, text: str) -> None:
+        for report in incident.reports:
+            session = sessions.get(report.call_id)
+            if report.connected and session:
+                await session.send_system(text)
+
+    async def tell_briefings(incident: Incident, text: str) -> None:
+        for assignment in incident.assignments:
+            session = sessions.get(assignment.briefing_call_id or "")
+            if assignment.status == "in_briefing" and session:
+                await session.send_system(text)
+
+    async def on_unanswered(incident: Incident, assignment: Assignment) -> None:
+        await tell_callers(
+            incident,
+            f"Dispatch update: {AGENCY_LABELS[assignment.agency]} did not answer. A dispatcher is arranging "
+            "another unit. Tell the caller now.",
+        )
+
+    timeout = ring_timeout_s if ring_timeout_s is not None else float(os.getenv("RING_TIMEOUT_S") or 90)
+    dispatcher = Dispatcher(store, broadcaster, timeout, on_unanswered)
+    app.state.store, app.state.broadcaster, app.state.dispatcher, app.state.sessions = (
+        store, broadcaster, dispatcher, sessions,
+    )
+
+    # Tools
+
+    async def report_incident(call_id: str, args: dict) -> dict:
+        try:
+            report = IncidentReport(**args)
+        except ValidationError as exc:
+            return {"error": f"Invalid arguments: {exc.errors()[0]['msg']}. Fix them and call again."}
+        details = {"summary": report.summary, "injuries": report.injuries, "callback_number": report.callback_number}
+
+        existing = store.report_for_call(call_id)
+        if existing:
+            incident = store.update_details(existing[0].id, **details)
+            return {"status": "updated", "incident_id": incident.id,
+                    "instruction": "Details added. Carry on with the caller."}
+
+        target = store.get(report.same_incident_id or "")
+        if target:
+            incident = store.link_report(target.id, call_id=call_id, **details)
+            await tell_briefings(
+                incident,
+                f"New report from another caller: {report.summary} Hurt or trapped: {report.injuries}. "
+                "Tell the responder now.",
+            )
+            return {
+                "status": "linked", "incident_id": incident.id,
+                "agencies": [{"agency": AGENCY_LABELS[a.agency], "status": a.status} for a in incident.assignments],
+                "instruction": "Tell the caller help is already being arranged for this incident and their "
+                "details were passed on. Ask them to stay on the line.",
+            }
+
+        incident = store.create(call_id=call_id, type=report.incident_type, location=report.location, **details)
+        assignment, _ = dispatcher.dispatch(incident.id, report.agency)
+        label = AGENCY_LABELS[report.agency]
+        if assignment.status == "no_unit":
+            return {"status": "no_unit", "incident_id": incident.id, "agency": label,
+                    "instruction": "No unit is on duty. Tell the caller a dispatcher will follow up, "
+                    "and ask them to stay on the line."}
+        return {"status": "dispatched", "incident_id": incident.id, "agency": label,
+                "responders_on_duty": broadcaster.on_duty(report.agency),
+                "instruction": f"Tell the caller {label} is being alerted and ask them to stay on the line. "
+                "Nobody has accepted yet: do not say anyone is on the way."}
+
+    async def record_response(call_id: str, args: dict) -> dict:
+        incident, agency = store.incident_for_call(call_id)
+        label = AGENCY_LABELS[agency]
+        assignment = incident.assignment(agency)
+        if args.get("decision") == "accept":
+            eta = args.get("eta_minutes")
+            eta = int(eta) if isinstance(eta, (int, float, str)) and str(eta).isdigit() else None
+            store.update_assignment(incident.id, agency, status="accepted", eta_minutes=eta)
+            about = f" and will arrive in about {eta} minutes" if eta else ""
+            await tell_callers(incident, f"Dispatch update: {label} accepted. {assignment.responder} is on the way{about}. "
+                               "Tell the caller now.")
+        else:
+            store.update_assignment(incident.id, agency, status="declined", reason=args.get("reason") or None)
+            await tell_callers(incident, f"Dispatch update: {label} could not take it. A dispatcher is arranging "
+                               "another unit. Tell the caller now.")
+        return {"recorded": True, "decision": args.get("decision"),
+                "instruction": "Confirm in one sentence and say goodbye."}
+
+    async def request_agency(call_id: str, args: dict) -> dict:
+        incident, from_agency = store.incident_for_call(call_id)
+        target = args.get("agency")
+        if target not in AGENCIES:
+            return {"error": "agency must be police, ambulance or fire."}
+        existing = incident.assignment(target)
+        if existing:
+            return {"already_dispatched": True, "agency": AGENCY_LABELS[target], "status": existing.status,
+                    "responder": existing.responder, "eta_minutes": existing.eta_minutes,
+                    "instruction": "Tell the responder this agency is already on it, with its status."}
+        requested_by = {"name": incident.assignment(from_agency).responder, "agency": from_agency,
+                        "reason": args.get("reason") or ""}
+        assignment, _ = dispatcher.dispatch(incident.id, target, requested_by)
+        return {"dispatched": assignment.status == "ringing", "agency": AGENCY_LABELS[target],
+                "status": assignment.status,
+                "instruction": "Tell the responder the agency is being alerted." if assignment.status == "ringing"
+                else "Tell the responder no unit of that agency is on duty right now."}
+
+    # Sessions
+
+    def on_close(call_id: str) -> None:
+        sessions.pop(call_id, None)
+        found = store.incident_for_call(call_id)
+        if found and found[1] and found[0].assignment(found[1]).status == "in_briefing":
+            dispatcher.release(found[0].id, found[1])  # hung up before deciding: ring again
+        store.mark_disconnected(call_id)
+
+    def start_session(call_id: str, input_role: str, tools: dict) -> None:
+        session = CallSession(
+            call_id, connect=connect or default_connect, input_role=input_role,
+            on_line=store.append_line, tools=tools, on_close=on_close,
+        )
+        sessions[call_id] = session
+        task = asyncio.create_task(session.run())
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+
+    intake_tools = {"report_incident": report_incident}
+    briefing_tools = {"record_response": record_response, "request_agency": request_agency}
+
+    # Pages
+
+    @app.get("/")
+    async def call_page() -> FileResponse:
+        return FileResponse(WEB_DIR / "call.html")
+
+    @app.get("/officer")
+    async def officer_page() -> FileResponse:
+        return FileResponse(WEB_DIR / "officer.html")
+
+    @app.get("/dashboard")
+    async def dashboard_page() -> FileResponse:
+        return FileResponse(WEB_DIR / "dashboard.html")
+
+    app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
+
+    @app.get("/health")
+    async def health() -> dict:
+        return {"ok": True, "model": agent.model(), "transcription": agent.transcribe_model()}
+
+    # API
+
+    @app.get("/api/events")
+    async def events(role: str = "dashboard", agency: str | None = None, name: str | None = None):
+        if role == "officer":
+            name = (name or "").strip()[:40]
+            if agency not in AGENCIES or not name:
+                return JSONResponse({"error": "Officer streams need a name and an agency."}, status_code=400)
+            sub = broadcaster.subscribe("officer", agency, name)
+        else:
+            sub = broadcaster.subscribe("dashboard")
+        return StreamingResponse(
+            broadcaster.stream(sub), media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @app.post("/api/call")
+    async def create_call(request: Request) -> Response:
+        offer = (await request.body()).decode()
+        if not offer.strip():
+            return JSONResponse({"error": "Empty SDP offer."}, status_code=400)
+        open_incidents = [
+            {"id": i.id, "type": i.type, "location": i.location, "summary": i.summary, "reports": len(i.reports)}
+            for i in store.open_incidents()
+        ]
+        try:
+            answer = await openai_client().realtime.calls.create(
+                sdp=offer, session=agent.session_config(open_incidents)
+            )
+        except OpenAIError as exc:
+            # Upstream messages can echo part of the key, so they stay in the server log.
+            log.error("call setup failed: %s", exc)
+            return JSONResponse(SETUP_FAILED, status_code=502)
+        call_id = _call_id(answer)
+        if call_id:
+            start_session(call_id, "caller", intake_tools)
+        else:
+            log.warning("no call id in the call setup response; incidents will not be reported")
+        return Response(
+            content=answer.text, media_type="application/sdp",
+            headers={"X-Opening-Instructions": agent.opening_instructions()},
+        )
+
+    @app.post("/api/officer/call")
+    async def officer_call(request: Request, incident: str, agency: str, name: str) -> Response:
+        offer = (await request.body()).decode()
+        if not offer.strip():
+            return JSONResponse({"error": "Empty SDP offer."}, status_code=400)
+        name = name.strip()[:40] or "Responder"
+        try:
+            dispatcher.claim(incident, agency, name)
+        except KeyError:
+            return JSONResponse({"error": "No such incident for this agency."}, status_code=404)
+        except NotRinging as exc:
+            return JSONResponse({"error": f"Already {exc}."}, status_code=409)
+        current = store.get(incident)
+        try:
+            answer = await openai_client().realtime.calls.create(
+                sdp=offer, session=briefing_session_config(current, agency)
+            )
+        except OpenAIError as exc:
+            log.error("briefing call setup failed: %s", exc)
+            dispatcher.release(incident, agency)
+            return JSONResponse(SETUP_FAILED, status_code=502)
+        call_id = _call_id(answer)
+        if call_id:
+            store.register_briefing(incident, agency, call_id)
+            start_session(call_id, "responder", briefing_tools)
+        return Response(content=answer.text, media_type="application/sdp")
+
+    return app

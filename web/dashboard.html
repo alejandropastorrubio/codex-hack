@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bangkok emergency dispatch</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #090c11; --panel: #11161e; --panel-2: #171d27; --line: #232b37; --text: #e9eef5; --muted: #8c98aa; --faint: #5d6878;
+    --accent: #7aa7ff;
+    --police: #5b8cff; --ambulance: #2cc4bc; --fire: #ff7a45;
+    --s-ringing: #fbbf24; --s-briefing: #b996ff; --s-accepted: #3ccf7e; --s-declined: #ff6b6b; --s-unanswered: #9aa4b2; --s-nounit: #ff6b6b;
+    --on-solid: #0a0d12;
+    --caller: #e9eef5; --agent: #b996ff;
+    --live: #3ccf7e;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --bg: #eceff4; --panel: #ffffff; --panel-2: #f4f6f9; --line: #d8dde5; --text: #0e131a; --muted: #566070; --faint: #8a94a3;
+      --accent: #2459d6;
+      --police: #2459d6; --ambulance: #0b8580; --fire: #d9480f;
+      --s-ringing: #b45309; --s-briefing: #6d35c9; --s-accepted: #15803d; --s-declined: #c62828; --s-unanswered: #5b6470; --s-nounit: #c62828;
+      --on-solid: #ffffff;
+      --caller: #0e131a; --agent: #6d35c9;
+      --live: #15803d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { font-size: clamp(14px, 0.6vw + 7px, 22px); }
+  body { margin: 0; height: 100vh; overflow: hidden; background: var(--bg); color: var(--text); font: 1rem/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .mono, .inc-id, .clock, .num, .stat b { font-variant-numeric: tabular-nums; }
+  .inc-id { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+  /* Header */
+  header { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 2rem; padding: .9rem 1.6rem; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .title h1 { margin: 0; font-size: 1.55rem; letter-spacing: -.01em; }
+  .title p { margin: 0; color: var(--muted); font-size: .9rem; }
+  .stats { display: flex; gap: 1.6rem; }
+  .stat { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+  .stat b { font-size: 1.6rem; }
+  .stat span { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+  .stat.hot b { color: var(--s-ringing); }
+  .timebox { display: flex; flex-direction: column; align-items: flex-end; gap: .15rem; padding-left: 1.6rem; border-left: 1px solid var(--line); }
+  .clock { font-size: 1.9rem; font-weight: 700; letter-spacing: .02em; line-height: 1; }
+  .clock small { font-size: .8rem; color: var(--muted); font-weight: 700; margin-left: .4rem; letter-spacing: .06em; }
+  .conn { display: flex; align-items: center; gap: .45rem; font-size: .85rem; font-weight: 700; color: var(--muted); }
+  .conn .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--faint); }
+  .conn[data-state="live"] { color: var(--live); } .conn[data-state="live"] .dot { background: var(--live); box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--live) 25%, transparent); }
+  .conn[data-state="reconnecting"] { color: var(--s-ringing); } .conn[data-state="reconnecting"] .dot { background: var(--s-ringing); animation: blink 1s infinite; }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: 19rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 0; }
+  aside { border-right: 1px solid var(--line); padding: 1.1rem 1.1rem 2rem; overflow-y: auto; background: color-mix(in srgb, var(--panel) 55%, var(--bg)); }
+  aside h2, .list-head h2 { margin: 0 0 .8rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  #incidents { overflow-y: auto; padding: 1.1rem 1.6rem 3rem; min-height: 0; }
+
+  /* Roster */
+  .agency { margin-bottom: 1.1rem; border-radius: .6rem; background: var(--panel); border: 1px solid var(--line); border-top: .3rem solid var(--ag); overflow: hidden; }
+  .agency h3 { display: flex; align-items: baseline; gap: .5rem; margin: 0; padding: .6rem .8rem; font-size: 1.05rem; }
+  .agency h3 .num { color: var(--ag); font-weight: 800; }
+  .agency h3 .count { margin-left: auto; font-size: .85rem; color: var(--muted); font-weight: 700; }
+  .agency ul { list-style: none; margin: 0; padding: 0 .8rem .5rem; }
+  .agency li { display: flex; flex-direction: column; padding: .45rem 0; border-top: 1px solid var(--line); }
+  .agency li .who { font-weight: 700; font-size: 1.05rem; }
+  .agency li .act { font-size: .82rem; color: var(--muted); }
+  .agency li .act.busy { color: var(--s-briefing); font-weight: 700; }
+  .agency li .act.enroute { color: var(--s-accepted); font-weight: 700; }
+  .agency .none { margin: 0; padding: 0 .8rem .7rem; color: var(--faint); font-size: .9rem; }
+  .a-police { --ag: var(--police); } .a-ambulance { --ag: var(--ambulance); } .a-fire { --ag: var(--fire); }
+
+  /* Incidents */
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .empty { margin: 18vh auto 0; text-align: center; color: var(--muted); max-width: 32rem; }
+  .empty strong { display: block; font-size: 1.5rem; color: var(--text); margin-bottom: .4rem; }
+  .incident { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 1.6rem; background: var(--panel); border: 1px solid var(--line); border-radius: .9rem; padding: 1.3rem 1.5rem; margin-bottom: 1.2rem; }
+  .incident.flash { animation: flash 1.8s ease-out; }
+  .incident.enter { animation: enter .5s ease-out, flash 2.2s ease-out; }
+  .inc-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .8rem; font-size: .95rem; }
+  .inc-id { color: var(--muted); font-weight: 700; }
+  .type { font-weight: 800; text-transform: uppercase; letter-spacing: .06em; font-size: .8rem; padding: .2rem .55rem; border-radius: .3rem; background: var(--text); color: var(--bg); }
+  .reports { font-weight: 800; padding: .15rem .55rem; border-radius: .3rem; border: 1px solid var(--line); }
+  .reports.multi { border-color: var(--accent); color: var(--accent); }
+  .inc-time { margin-left: auto; color: var(--muted); }
+  .loc { margin: .5rem 0 .3rem; font-size: 2.35rem; line-height: 1.1; letter-spacing: -.015em; overflow-wrap: anywhere; }
+  .summary { margin: 0 0 .7rem; font-size: 1.3rem; line-height: 1.35; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: .25rem 1rem; margin: 0 0 1rem; font-size: 1.05rem; }
+  .facts dt { color: var(--muted); font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding-top: .2rem; }
+  .facts dd { margin: 0; }
+
+  .asgs { display: flex; flex-direction: column; gap: .5rem; }
+  .asg { display: grid; grid-template-columns: 11rem auto 1fr; align-items: center; gap: .4rem 1rem; padding: .65rem .85rem; border-radius: .55rem; background: var(--panel-2); border-left: .35rem solid var(--ag); }
+  .asg .ag-name { font-weight: 800; font-size: 1.1rem; }
+  .asg .ag-name .num { color: var(--ag); font-size: .85rem; margin-left: .3rem; }
+  .asg .detail { font-size: 1.1rem; overflow-wrap: anywhere; }
+  .asg .detail b { font-weight: 800; }
+  .asg .req { grid-column: 1 / -1; font-size: .92rem; color: var(--muted); }
+  .asg .req b { color: var(--text); }
+  .asg.changed { animation: rowflash 1.6s ease-out; }
+  .asg.st-ringing { animation: ringbg 1.4s ease-in-out infinite; }
+  .chip { justify-self: start; font-weight: 800; font-size: .82rem; text-transform: uppercase; letter-spacing: .06em; padding: .25rem .6rem; border-radius: 999px; white-space: nowrap; color: var(--sc); border: 1px solid color-mix(in srgb, var(--sc) 60%, transparent); background: color-mix(in srgb, var(--sc) 14%, transparent); }
+  .chip.solid { background: var(--sc); color: var(--on-solid); border-color: var(--sc); }
+  .st-ringing { --sc: var(--s-ringing); } .st-in_briefing { --sc: var(--s-briefing); } .st-accepted { --sc: var(--s-accepted); }
+  .st-declined { --sc: var(--s-declined); } .st-unanswered { --sc: var(--s-unanswered); } .st-no_unit { --sc: var(--s-nounit); }
+  .chip.st-ringing { animation: pulse 1.1s ease-in-out infinite; }
+  .eta { color: var(--s-accepted); font-weight: 800; }
+
+  /* Conversations */
+  .convs { display: flex; flex-direction: column; gap: .55rem; min-width: 0; }
+  .conv { border: 1px solid var(--line); border-radius: .6rem; background: var(--panel-2); overflow: hidden; }
+  .conv summary { display: grid; grid-template-columns: auto auto auto 1fr; align-items: baseline; gap: .7rem; padding: .55rem .85rem; cursor: pointer; list-style: none; user-select: none; }
+  .conv summary::-webkit-details-marker { display: none; }
+  .conv summary::before { content: "▸"; color: var(--faint); }
+  .conv[open] summary::before { content: "▾"; }
+  .conv-title { font-weight: 800; font-size: 1.05rem; white-space: nowrap; }
+  .conv-title .ag { color: var(--ag); }
+  .conv-meta { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+  .conv-meta .live { color: var(--live); font-weight: 800; }
+  .conv-meta .live::before { content: ""; display: inline-block; width: .5rem; height: .5rem; border-radius: 50%; background: var(--live); margin-right: .3rem; vertical-align: .05rem; animation: blink 1.4s infinite; }
+  .conv-last { color: var(--muted); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .conv[open] .conv-last { visibility: hidden; }
+  .conv.active { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  .conv-body { max-height: 44vh; overflow-y: auto; padding: .2rem .85rem .6rem; border-top: 1px solid var(--line); }
+  .line { display: grid; grid-template-columns: 6.5rem 1fr; gap: .8rem; padding: .4rem 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-size: 1.08rem; line-height: 1.38; }
+  .line:last-child { border-bottom: 0; }
+  .line .role { font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding-top: .25rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .r-caller .role { color: var(--caller); } .r-agent .role { color: var(--agent); } .r-responder .role { color: var(--ag, var(--accent)); }
+  .r-agent .txt { color: color-mix(in srgb, var(--text) 88%, var(--agent)); }
+  .no-lines { color: var(--faint); padding: .5rem 0; font-size: .95rem; }
+
+  @keyframes flash { 0% { box-shadow: 0 0 0 .2rem var(--accent), 0 0 2.5rem color-mix(in srgb, var(--accent) 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @keyframes enter { from { opacity: 0; transform: translateY(-.8rem); } to { opacity: 1; transform: none; } }
+  @keyframes rowflash { 0% { background: color-mix(in srgb, var(--sc, var(--accent)) 30%, var(--panel-2)); } 100% { background: var(--panel-2); } }
+  @keyframes ringbg { 0%, 100% { background: var(--panel-2); } 50% { background: color-mix(in srgb, var(--s-ringing) 16%, var(--panel-2)); } }
+  @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--s-ringing) 60%, transparent); } 50% { box-shadow: 0 0 0 .35rem transparent; } }
+  @keyframes blink { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; } }
+
+  @media (max-width: 1180px) {
+    .incident { grid-template-columns: 1fr; }
+    .stats { display: none; }
+  }
+  @media (max-width: 820px) {
+    body { height: auto; overflow: auto; }
+    header { grid-template-columns: 1fr auto; }
+    .layout { grid-template-columns: 1fr; grid-template-rows: auto; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); }
+    #incidents { overflow: visible; padding: 1rem; }
+    .asg { grid-template-columns: 1fr auto; }
+    .asg .detail { grid-column: 1 / -1; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>Bangkok emergency dispatch</h1>
+    <p>AI call-taking and responder dispatch · live operations view</p>
+  </div>
+  <div class="stats" id="stats"></div>
+  <div class="timebox">
+    <div class="clock" id="clock">--:--:--<small>BKK</small></div>
+    <div class="conn" id="conn" data-state="connecting"><span class="dot"></span><span id="conn-text">Connecting…</span></div>
+  </div>
+</header>
+<div class="layout">
+  <aside>
+    <h2>Responders on duty</h2>
+    <div id="roster"></div>
+  </aside>
+  <main id="incidents">
+    <div class="list-head"><h2>Incidents · newest first</h2></div>
+    <div id="list"></div>
+    <div class="empty" id="empty"><strong>No open incidents</strong>Calls to the AI emergency line appear here as they come in.</div>
+  </main>
+</div>
+
+<script type="module">
+// ---- Pure rendering (no DOM), so it can be checked in node ----
+const AGENCIES = [
+  { id: "police", label: "Police", number: "191" },
+  { id: "ambulance", label: "Ambulance", number: "1669" },
+  { id: "fire", label: "Fire & rescue", number: "199" },
+];
+const AGENCY = Object.fromEntries(AGENCIES.map((a) => [a.id, a]));
+const TYPES = { flood: "Flood", fire: "Fire", medical: "Medical", crime: "Crime", traffic: "Traffic", other: "Other" };
+const STATUS = {
+  ringing: "Ringing", in_briefing: "In briefing", accepted: "Accepted",
+  declined: "Declined", unanswered: "Unanswered", no_unit: "No unit available",
+};
+const TZ = "Asia/Bangkok";
+
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function textOf(value) { return Array.isArray(value) ? value.filter(Boolean).join(", ") : value == null ? "" : String(value).trim(); }
+function agencyLabel(id) { return (AGENCY[id] || { label: id || "Unknown" }).label; }
+function typeLabel(type) { return TYPES[type] || (type ? String(type).charAt(0).toUpperCase() + String(type).slice(1) : "Incident"); }
+function ms(iso) { const t = Date.parse(iso || ""); return Number.isNaN(t) ? null : t; }
+
+let timeFmt, clockFmt;
+try {
+  timeFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+  clockFmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+} catch {
+  timeFmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
+  clockFmt = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+function hhmm(iso) { const t = ms(iso); return t == null ? "" : timeFmt.format(t); }
+function ago(iso, now) {
+  const t = ms(iso); if (t == null) return "";
+  const min = Math.floor(Math.max(0, now - t) / 60000);
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
+  return `${Math.floor(min / 60)} h ${min % 60} min ago`;
+}
+function elapsed(iso, now) {
+  const t = ms(iso); if (t == null) return "";
+  const s = Math.floor(Math.max(0, now - t) / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function sortedReports(incident) {
+  return [...(incident.reports || [])].map((r, i) => ({ r, i }))
+    .sort((a, b) => (ms(a.r.reported_at) ?? a.i) - (ms(b.r.reported_at) ?? b.i) || a.i - b.i).map((x) => x.r);
+}
+function firstReportAt(incident) {
+  const first = sortedReports(incident)[0];
+  return (first && first.reported_at) || incident.created_at;
+}
+function sortIncidents(incidents) {
+  return [...incidents].sort((a, b) => (ms(b.created_at) ?? 0) - (ms(a.created_at) ?? 0) || String(b.id).localeCompare(String(a.id), undefined, { numeric: true }));
+}
+
+// Every conversation of an incident: one per report, one per assignment with a briefing.
+function conversations(incident) {
+  const list = [];
+  sortedReports(incident).forEach((report, i) => {
+    list.push({
+      key: `${incident.id}|report|${report.call_id || i}`, kind: "report", title: `Caller ${i + 1}`,
+      at: report.reported_at, live: Boolean(report.connected), lines: report.transcript || [], agency: null, responder: null,
+    });
+  });
+  for (const a of incident.assignments || []) {
+    const lines = a.transcript || [];
+    if (!lines.length && a.status !== "in_briefing") continue;
+    list.push({
+      key: `${incident.id}|briefing|${a.agency}`, kind: "briefing", title: `${agencyLabel(a.agency)} briefing`,
+      at: a.dispatched_at, live: a.status === "in_briefing", lines, agency: a.agency, responder: a.responder,
+    });
+  }
+  return list;
+}
+// Only new or changed lines count as activity (a caller hanging up does not).
+function convSignature(conv) {
+  const last = conv.lines[conv.lines.length - 1];
+  return `${conv.lines.length}|${last ? last.text : ""}`;
+}
+
+function roleLabel(role, conv) {
+  if (role === "caller") return "Caller";
+  if (role === "agent") return "AI agent";
+  if (role === "responder") return conv.responder || "Responder";
+  return role || "";
+}
+
+function assignmentDetail(a) {
+  const who = a.responder ? `<b>${esc(a.responder)}</b>` : "";
+  switch (a.status) {
+    case "ringing": return `Ringing on-duty responders <span class="mono" data-elapsed="${esc(a.dispatched_at || "")}"></span>`;
+    case "in_briefing": return `${who || "Responder"} talking to dispatch AI`;
+    case "accepted": return `${who}${who ? " · " : ""}${a.eta_minutes != null ? `<span class="eta">ETA ${esc(a.eta_minutes)} min</span>` : "Accepted"}`;
+    case "declined": return `${who}${textOf(a.reason) ? `${who ? " · " : ""}${esc(a.reason)}` : ""}`;
+    case "unanswered": return "No responder answered";
+    case "no_unit": return "No responder on duty";
+    default: return who;
+  }
+}
+
+function assignmentHtml(a, changed) {
+  const req = a.requested_by;
+  const solid = a.status === "ringing" || a.status === "accepted";
+  return `<div class="asg a-${esc(a.agency)} st-${esc(a.status)}${changed ? " changed" : ""}">
+    <div class="ag-name">${esc(agencyLabel(a.agency))}<span class="num">${esc((AGENCY[a.agency] || {}).number || "")}</span></div>
+    <span class="chip st-${esc(a.status)}${solid ? " solid" : ""}">${esc(STATUS[a.status] || a.status || "")}</span>
+    <div class="detail">${assignmentDetail(a)}</div>
+    ${req ? `<div class="req">Requested by <b>${esc(req.name)}</b> (${esc(agencyLabel(req.agency))})${textOf(req.reason) ? `: ${esc(req.reason)}` : ""}</div>` : ""}
+  </div>`;
+}
+
+function convHtml(conv, open, active) {
+  const last = conv.lines[conv.lines.length - 1];
+  const count = conv.lines.length;
+  const meta = [
+    conv.live ? `<span class="live">Live</span>` : (conv.kind === "report" ? "Ended" : ""),
+    conv.responder && conv.kind === "briefing" ? esc(conv.responder) : "",
+    hhmm(conv.at),
+    `${count} ${count === 1 ? "line" : "lines"}`,
+  ].filter(Boolean).join(" · ");
+  const body = count
+    ? conv.lines.map((l) => `<div class="line r-${esc(l.role)}"><span class="role">${esc(roleLabel(l.role, conv))}</span><span class="txt">${esc(l.text)}</span></div>`).join("")
+    : `<div class="no-lines">No transcript yet.</div>`;
+  return `<details class="conv${active ? " active" : ""}${conv.agency ? ` a-${esc(conv.agency)}` : ""}" data-key="${esc(conv.key)}"${open ? " open" : ""}>
+    <summary><span class="conv-title">${conv.agency ? `<span class="ag">${esc(conv.title)}</span>` : esc(conv.title)}</span><span class="conv-meta">${meta}</span><span class="conv-last">${last ? esc(last.text) : ""}</span></summary>
+    <div class="conv-body" data-key="${esc(conv.key)}">${body}</div>
+  </details>`;
+}
+
+// view: { activeKey, isOpen(key) -> bool, changedAgencies: Set, now }
+function incidentInnerHtml(incident, view) {
+  const reports = (incident.reports || []).length;
+  const first = firstReportAt(incident);
+  const injuries = textOf(incident.injuries);
+  const callbacks = textOf(incident.callback_numbers);
+  const order = { police: 0, ambulance: 1, fire: 2 };
+  const asgs = [...(incident.assignments || [])].sort((a, b) => (ms(a.dispatched_at) ?? 0) - (ms(b.dispatched_at) ?? 0) || (order[a.agency] ?? 9) - (order[b.agency] ?? 9));
+  const convs = conversations(incident);
+  return `<div class="inc-main">
+      <div class="inc-head">
+        <span class="inc-id">${esc(incident.id)}</span>
+        <span class="type">${esc(typeLabel(incident.type))}</span>
+        <span class="reports${reports > 1 ? " multi" : ""}">${reports} ${reports === 1 ? "report" : "reports"}</span>
+        <span class="inc-time">First report ${esc(hhmm(first))} · <span data-ago="${esc(first || "")}">${esc(ago(first, view.now))}</span></span>
+      </div>
+      <h2 class="loc">${esc(incident.location || "Location unknown")}</h2>
+      ${textOf(incident.summary) ? `<p class="summary">${esc(incident.summary)}</p>` : ""}
+      <dl class="facts">
+        ${injuries ? `<dt>Injuries</dt><dd>${esc(injuries)}</dd>` : ""}
+        ${callbacks ? `<dt>Callback</dt><dd class="mono">${esc(callbacks)}</dd>` : ""}
+      </dl>
+      <div class="asgs">${asgs.length ? asgs.map((a) => assignmentHtml(a, view.changedAgencies && view.changedAgencies.has(a.agency))).join("") : `<div class="no-lines">No agency dispatched yet.</div>`}</div>
+    </div>
+    <div class="convs">${convs.map((c) => convHtml(c, view.isOpen(c.key), c.key === view.activeKey)).join("")}</div>`;
+}
+
+// Responder roster grouped by agency, with what each one is doing right now.
+function responderActivity(name, agency, incidents) {
+  let best = null;
+  for (const inc of incidents) {
+    for (const a of inc.assignments || []) {
+      if (a.agency !== agency || a.responder !== name) continue;
+      if (a.status !== "in_briefing" && a.status !== "accepted") continue;
+      const t = ms(a.dispatched_at) ?? 0;
+      if (!best || t > best.t) best = { t, a, inc };
+    }
+  }
+  if (!best) return { cls: "", text: "Available" };
+  if (best.a.status === "in_briefing") return { cls: "busy", text: `In briefing · ${best.inc.id}` };
+  return { cls: "enroute", text: `En route · ${best.inc.id}${best.a.eta_minutes != null ? ` · ETA ${best.a.eta_minutes} min` : ""}` };
+}
+
+function rosterHtml(responders, incidents) {
+  return AGENCIES.map((ag) => {
+    const seen = new Set();
+    const people = (responders || []).filter((r) => r && r.agency === ag.id && !seen.has(r.name) && seen.add(r.name))
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const items = people.map((r) => {
+      const act = responderActivity(r.name, ag.id, incidents);
+      return `<li><span class="who">${esc(r.name)}</span><span class="act ${act.cls}">${esc(act.text)}</span></li>`;
+    }).join("");
+    return `<section class="agency a-${ag.id}">
+      <h3>${esc(ag.label)}<span class="num">${ag.number}</span><span class="count">${people.length} on duty</span></h3>
+      ${items ? `<ul>${items}</ul>` : `<p class="none">No one on duty</p>`}
+    </section>`;
+  }).join("");
+}
+
+function statsHtml(incidents, responders) {
+  let ringing = 0, enroute = 0;
+  for (const inc of incidents) for (const a of inc.assignments || []) {
+    if (a.status === "ringing") ringing++;
+    if (a.status === "accepted") enroute++;
+  }
+  const onDuty = new Set((responders || []).map((r) => `${r.agency}|${r.name}`)).size;
+  return `<div class="stat"><b>${incidents.length}</b><span>Incidents</span></div>
+    <div class="stat${ringing ? " hot" : ""}"><b>${ringing}</b><span>Ringing</span></div>
+    <div class="stat"><b>${enroute}</b><span>En route</span></div>
+    <div class="stat"><b>${onDuty}</b><span>On duty</span></div>`;
+}
+
+// ---- Browser wiring ----
+if (typeof document !== "undefined") boot();
+
+function boot() {
+  const $ = (id) => document.getElementById(id);
+  const ui = { list: $("list"), empty: $("empty"), roster: $("roster"), stats: $("stats"), clock: $("clock"), conn: $("conn"), connText: $("conn-text") };
+
+  const state = { incidents: new Map(), responders: [] };
+  const cardEls = new Map();      // incident id -> article
+  const incSig = new Map();       // incident id -> JSON of last render
+  const asgStatus = new Map();    // "INC-1|fire" -> last status seen
+  const convSig = new Map();      // conversation key -> signature
+  const convActiveAt = new Map(); // conversation key -> ms of last change
+  const userOpen = new Map();     // conversation key -> open state the viewer chose
+  let loaded = false;
+  let lastRoster = "", lastStats = "";
+
+  function render() {
+    const now = Date.now();
+    const incidents = sortIncidents([...state.incidents.values()]);
+
+    for (const inc of incidents) {
+      const sig = JSON.stringify(inc);
+      if (incSig.get(inc.id) === sig && cardEls.has(inc.id)) continue;
+
+      // Which conversation is the most recently active one.
+      const convs = conversations(inc);
+      let newConv = false;
+      for (const c of convs) {
+        const s = convSignature(c);
+        const prev = convSig.get(c.key);
+        if (prev === undefined) {
+          convActiveAt.set(c.key, loaded ? now : (ms(c.at) ?? 0) + (c.live ? 1e12 : 0));
+          if (loaded && incSig.has(inc.id)) newConv = true;
+        } else if (prev !== s) convActiveAt.set(c.key, now);
+        convSig.set(c.key, s);
+      }
+      let activeKey = null, best = -Infinity;
+      for (const c of convs) { const t = convActiveAt.get(c.key) ?? 0; if (t >= best) { best = t; activeKey = c.key; } }
+      // A new caller or briefing joined: hand expand/collapse back to the automatic rule.
+      if (newConv) for (const c of convs) userOpen.delete(c.key);
+      const liveKeys = new Set(convs.filter((c) => c.live).map((c) => c.key));
+
+      const changedAgencies = new Set();
+      for (const a of inc.assignments || []) {
+        const k = `${inc.id}|${a.agency}`;
+        if (asgStatus.has(k) && asgStatus.get(k) !== a.status) changedAgencies.add(a.agency);
+        if (!asgStatus.has(k) && incSig.has(inc.id)) changedAgencies.add(a.agency);
+        asgStatus.set(k, a.status);
+      }
+
+      // Expanded: the most recently active conversation and any call still live.
+      const isOpen = (key) => (userOpen.has(key) ? userOpen.get(key) : key === activeKey || liveKeys.has(key));
+      let el = cardEls.get(inc.id);
+      const isNew = !el;
+      const scroll = new Map();
+      if (el) {
+        el.querySelectorAll(".conv-body").forEach((b) => scroll.set(b.dataset.key, { top: b.scrollTop, bottom: b.scrollTop + b.clientHeight >= b.scrollHeight - 4 }));
+      } else {
+        el = document.createElement("article");
+        el.className = "incident";
+        el.dataset.id = inc.id;
+        cardEls.set(inc.id, el);
+      }
+      el.innerHTML = incidentInnerHtml(inc, { activeKey, isOpen, changedAgencies, now });
+      el.querySelectorAll(".conv-body").forEach((b) => {
+        const prev = scroll.get(b.dataset.key);
+        if (b.dataset.key === activeKey || !prev || prev.bottom) b.scrollTop = b.scrollHeight;
+        else b.scrollTop = prev.top;
+      });
+      if (loaded) {
+        el.classList.remove("flash", "enter");
+        void el.offsetWidth; // restart the animation
+        el.classList.add(isNew ? "enter" : "flash");
+      }
+      incSig.set(inc.id, sig);
+    }
+
+    // Drop cards that are gone, then put the rest in order without touching ones already in place.
+    const ids = new Set(incidents.map((i) => i.id));
+    for (const [id, el] of cardEls) if (!ids.has(id)) { el.remove(); cardEls.delete(id); incSig.delete(id); }
+    incidents.forEach((inc, i) => {
+      const el = cardEls.get(inc.id);
+      if (ui.list.children[i] !== el) ui.list.insertBefore(el, ui.list.children[i] || null);
+    });
+    ui.empty.hidden = incidents.length > 0;
+
+    const roster = rosterHtml(state.responders, incidents);
+    if (roster !== lastRoster) { ui.roster.innerHTML = roster; lastRoster = roster; }
+    const stats = statsHtml(incidents, state.responders);
+    if (stats !== lastStats) { ui.stats.innerHTML = stats; lastStats = stats; }
+    tick();
+  }
+
+  function tick() {
+    const now = Date.now();
+    ui.clock.innerHTML = `${clockFmt.format(now)}<small>BKK</small>`;
+    document.querySelectorAll("[data-ago]").forEach((e) => { e.textContent = ago(e.dataset.ago, now); });
+    document.querySelectorAll("[data-elapsed]").forEach((e) => { e.textContent = elapsed(e.dataset.elapsed, now); });
+  }
+  setInterval(tick, 1000);
+
+  // The viewer's own expand/collapse choice wins until another conversation becomes active.
+  ui.list.addEventListener("click", (event) => {
+    const summary = event.target.closest("summary");
+    if (!summary) return;
+    const details = summary.parentElement;
+    userOpen.set(details.dataset.key, !details.open);
+  });
+
+  function handle(event) {
+    switch (event.type) {
+      case "snapshot":
+        state.incidents = new Map((event.incidents || []).filter((i) => i && i.id).map((i) => [i.id, i]));
+        state.responders = event.responders || [];
+        render();
+        loaded = true;
+        break;
+      case "incident":
+        if (event.incident && event.incident.id) { state.incidents.set(event.incident.id, event.incident); render(); }
+        break;
+      case "duty":
+        state.responders = event.responders || [];
+        render();
+        break;
+    }
+  }
+
+  let source = null, retry = null;
+  function setConn(s) {
+    ui.conn.dataset.state = s;
+    ui.connText.textContent = { live: "Live", connecting: "Connecting…", reconnecting: "Reconnecting…" }[s] || s;
+  }
+  function connect() {
+    clearTimeout(retry);
+    if (source) source.close();
+    const es = new EventSource("/api/events?role=dashboard");
+    source = es;
+    setConn("connecting");
+    es.onopen = () => { if (es === source) setConn("live"); };
+    es.onerror = () => {
+      if (es !== source) return;
+      setConn("reconnecting");
+      if (es.readyState === EventSource.CLOSED) retry = setTimeout(connect, 3000);
+    };
+    es.onmessage = (message) => {
+      if (es !== source) return;
+      let event;
+      try { event = JSON.parse(message.data); } catch { return; }
+      handle(event);
+    };
+  }
+
+  render();
+  connect();
+}
+</script>
+</body>
+</html>

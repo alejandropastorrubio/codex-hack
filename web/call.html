@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bangkok emergency line</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --text: #14171c; --muted: #5d6673; --line: #e2e5ea;
+    --call: #1f9d55; --call-hover: #18824a; --hang: #d93a2b; --hang-hover: #b92f22;
+    --caller: #0b63ce; --agent: #7a3fd1; --warn-bg: #fff1ef; --warn: #a3261a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1216; --panel: #171b21; --text: #eef1f5; --muted: #9aa4b2; --line: #2a3038;
+      --caller: #5aa2ff; --agent: #b58cff; --warn-bg: #3a1a17; --warn: #ffb4aa;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 24px 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 1.6rem; margin: 0; }
+  .sub { color: var(--muted); margin: 2px 0 0; }
+  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: .9rem; background: var(--panel); }
+  .pill[data-state="in-call"] { color: var(--call); border-color: var(--call); }
+  .pill[data-state="connecting"] { color: var(--muted); }
+  .pill[data-state="error"] { color: var(--warn); border-color: var(--warn); }
+  .controls { display: flex; align-items: center; gap: 16px; margin: 24px 0 16px; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 700; font-size: 1.2rem; border: 0; border-radius: 12px; padding: 14px 32px; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #call { background: var(--call); } #call:not(:disabled):hover { background: var(--call-hover); }
+  #hangup { background: var(--hang); } #hangup:not(:disabled):hover { background: var(--hang-hover); }
+  #timer { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 1.1rem; }
+  #notice { display: none; background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+  #notice.show { display: block; }
+  #transcript { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 20px; min-height: 280px; max-height: 60vh; overflow-y: auto; }
+  #transcript:empty::before { content: "The conversation will appear here."; display: block; color: var(--muted); padding: 16px 0; }
+  .row { display: grid; grid-template-columns: 80px 1fr; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 1.45rem; line-height: 1.4; }
+  .row:last-child { border-bottom: 0; }
+  .who { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding-top: .45rem; }
+  .row.caller .who { color: var(--caller); } .row.agent .who { color: var(--agent); }
+  .text.pending { color: var(--muted); }
+  @media (max-width: 520px) { .row { grid-template-columns: 1fr; gap: 2px; font-size: 1.2rem; } .who { padding-top: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Bangkok emergency line</h1>
+      <p class="sub">AI call-taker · demo</p>
+    </div>
+    <span class="pill" id="state" data-state="idle">Ready</span>
+  </header>
+
+  <div class="controls">
+    <button id="call">Call</button>
+    <button id="hangup" disabled>Hang up</button>
+    <span id="timer"></span>
+  </div>
+  <div id="notice" role="alert"></div>
+  <section id="transcript" aria-live="polite"></section>
+  <audio id="remote-audio" autoplay></audio>
+</main>
+
+<script type="module">
+import { startCall, createTranscript } from "/web/voice.js";
+
+const STATE_LABELS = { idle: "Ready", connecting: "Connecting…", "in-call": "In call", ended: "Call ended", error: "Could not connect" };
+const MIC_NEEDED = "The microphone is needed to talk to the emergency line. Allow microphone access, then press Call again.";
+const NOT_CONNECTED = "The call could not connect. Please try again.";
+
+const ui = {
+  state: document.getElementById("state"), call: document.getElementById("call"), hangup: document.getElementById("hangup"),
+  timer: document.getElementById("timer"), notice: document.getElementById("notice"),
+  transcript: document.getElementById("transcript"), audio: document.getElementById("remote-audio"),
+};
+const transcript = createTranscript(ui.transcript, { caller: "Caller", agent: "Agent" });
+let call = null;   // handle from startCall
+let timerId = null;
+
+function setState(state) {
+  ui.state.dataset.state = state;
+  ui.state.textContent = STATE_LABELS[state];
+  ui.call.disabled = state === "connecting" || state === "in-call";
+  ui.hangup.disabled = state !== "in-call" && state !== "connecting";
+  clearInterval(timerId);
+  if (state === "in-call") {
+    const start = Date.now();
+    const tick = () => { const s = Math.floor((Date.now() - start) / 1000); ui.timer.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+    tick(); timerId = setInterval(tick, 1000);
+  }
+}
+
+function notify(message) {
+  ui.notice.textContent = message || "";
+  ui.notice.classList.toggle("show", Boolean(message));
+}
+
+function onState(state) {
+  if (state === "mic-denied") { setState("idle"); notify(MIC_NEEDED); return; }
+  if (state === "error") { setState("error"); notify(NOT_CONNECTED); return; }
+  setState(state);
+}
+
+function placeCall() {
+  notify("");
+  call = startCall({
+    endpoint: "/api/call",
+    audioEl: ui.audio,
+    onMicReady: () => transcript.clear(),
+    onEvent: transcript.handleEvent,
+    onState,
+  });
+}
+
+ui.call.addEventListener("click", placeCall);
+ui.hangup.addEventListener("click", () => { if (call) call.hangup(); });
+setState("idle");
+</script>
+</body>
+</html>

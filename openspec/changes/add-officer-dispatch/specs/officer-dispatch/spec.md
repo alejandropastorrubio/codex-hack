@@ -82,6 +82,10 @@ The briefing agent SHALL ask the responder to accept or decline. An acceptance S
 - **WHEN** a responder says they cannot take it because they are on another call
 - **THEN** their agency's assignment is declined, with that reason
 
+#### Scenario: Hang-up before deciding
+- **WHEN** a responder ends the briefing call before accepting or declining
+- **THEN** their agency's assignment goes back to ringing, so a responder of that agency can answer again
+
 ### Requirement: Responder can request another agency
 When a responder asks for another agency during a briefing, the briefing agent SHALL confirm the agency, and the system SHALL dispatch that agency to the same incident with the responder's name and reason. The requesting responder's own assignment SHALL stay as it is. An agency already dispatched to the incident SHALL NOT be dispatched again.
 
