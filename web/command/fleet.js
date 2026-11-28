@@ -16,7 +16,7 @@
 
 const fleet = (() => {
   const PATROL_SPEED = 13;      // m/s, about 47 km/h: visibly moving at street zoom without racing
-  const SHOW_FROM_ZOOM = 11.5;  // vehicles and stations hide on the city overview and the globe
+  const SHOW_FROM_ZOOM = 9.5;   // vehicles and stations show from the city view in; they hide on the globe
   const CLOSE_ZOOM = 16.4;      // the close-up on a station
   const FOLLOW_EVERY = 2400;    // ms between camera moves while following a vehicle
   const NEARBY_M = 3000;        // trips this close to the main incident share its opening view
@@ -504,9 +504,13 @@ const fleet = (() => {
         data = await res.json();
       } catch { return; }
       // Patrols and every station's icon give the live map texture; the snapshot leaves them out to stay simple.
+      // Live: every police and fire station and the patrols are on the map from the start, before any call.
       if (!still) {
         for (const s of data.police_stations || []) stationMarker("police", s);
         (data.police_loops || []).forEach((coords, i) => addUnit("police", coords, {offset: i * 900}));
+        fireShown = true;
+        for (const s of data.fire_stations || []) stationMarker("fire", s);
+        (data.fire_loops || []).forEach((coords, i) => addUnit("fire", coords, {offset: i * 700}));
       }
       // A hand on the map wins: dragging or zooming pauses the camera for a while.
       const hold = () => { cam.userUntil = Date.now() + 12_000; };

@@ -39,6 +39,8 @@ const GAZETTEER = [
   [/ratchada|lat\s*phrao|ladprao/i, "Ratchada x Lat Phrao", "Chatuchak", 13.8066, 100.5740],
   [/victory\s*monument/i, "Victory Monument", "Ratchathewi", 13.7649, 100.5383],
   [/din\s*daeng/i, "Din Daeng", "Din Daeng", 13.7700, 100.5560],
+  // Rajamangala National Stadium, also as speech-to-text spells it ("Ragamala", "Raja Mangala") and in Thai.
+  [/r[ae]?[jgct]c?h?a?\s*-?\s*m[aeo]n?g?k?h?a?la|ราชมังคลา/i, "Rajamangala National Stadium", "Bang Kapi", 13.7554, 100.6222],
   [/ramkhamhaeng/i, "Ramkhamhaeng Rd", "Bang Kapi", 13.7545, 100.6170],
   [/on\s*nut/i, "On Nut", "Suan Luang", 13.7057, 100.6010],
   [/bang\s*na/i, "Bang Na", "Bang Na", 13.6683, 100.6040],
@@ -328,7 +330,36 @@ function connectLive() {
 
 function geocode(text) {
   for (const [rx, label, district, lat, lng] of GAZETTEER) if (rx.test(text || "")) return {label: text || label, district, lat, lng, precision: "landmark"};
+  const found = text && looked.get(text.trim().toLowerCase());
+  if (found) return {label: text, ...found};
+  if (text) lookUp(text);
   return {label: text || "Location not given", district: "", lat: null, lng: null, precision: "unknown"};
+}
+
+// A place the landmark list does not know is looked up once in OpenStreetMap (Nominatim), inside the Bangkok map area
+// only. The point is marked approximate; a name it cannot find stays off the map, as before.
+const looked = new Map();
+async function lookUp(text) {
+  const key = text.trim().toLowerCase();
+  if (looked.has(key) || location.protocol === "file:") return;
+  looked.set(key, null);
+  const g = state.grid || {west: 100.44, east: 100.80, north: 13.94, south: 13.64};
+  const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=th&bounded=1&viewbox=${g.west},${g.north},${g.east},${g.south}&q=${encodeURIComponent(text)}`;
+  try {
+    const hit = (await (await fetch(url, {headers: {"Accept-Language": "en"}})).json())[0];
+    if (!hit) return;
+    const district = (hit.display_name || "").split(",").map((s) => s.trim()).find((s) => /^(?:Khet\s|เขต)/.test(s))?.replace(/^Khet\s|^เขต/, "") || "";
+    looked.set(key, {district, lat: +hit.lat, lng: +hit.lon, precision: "approximate"});
+  } catch { return; }
+  // Put the incident's calls on the map now that the place is known.
+  let moved = null;
+  for (const c of state.calls) {
+    if (c.source !== "live" || c.place?.lat != null || state.incidents[c.incident]?.location !== text) continue;
+    Object.assign(c.place, geocode(text));
+    c.ref = cellOf(c.place.lat, c.place.lng) || "—";
+    moved = c.incident;
+  }
+  if (moved) { render(); flyToFocus(moved); }
 }
 
 // FloodLink incident JSON, as incidents.to_json writes it: reports[{call_id, reported_at, connected, transcript,
