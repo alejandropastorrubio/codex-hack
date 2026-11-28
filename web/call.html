@@ -107,7 +107,8 @@ function onState(state) {
 function placeCall() {
   notify("");
   call = startCall({
-    endpoint: "/api/call",
+    // ?lang=en|th|both on this page picks the agent language for this call (default: server setting).
+    endpoint: "/api/call" + (new URLSearchParams(location.search).get("lang") ? "?lang=" + encodeURIComponent(new URLSearchParams(location.search).get("lang")) : ""),
     audioEl: ui.audio,
     onMicReady: () => transcript.clear(),
     onEvent: transcript.handleEvent,

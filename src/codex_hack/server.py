@@ -5,6 +5,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -38,6 +39,12 @@ class IncidentReport(BaseModel):
 def _call_id(answer) -> str | None:
     location = answer.response.headers.get("location", "")
     return location.rstrip("/").rsplit("/", 1)[-1] or None
+
+
+def _header_safe(text: str) -> str:
+    """HTTP headers are Latin-1 only. Thai text is percent-encoded; web/voice.js decodes it.
+    Plain ASCII (the English greeting) is sent unchanged."""
+    return text if text.isascii() else quote(text, safe=" .,:;!?'\"()-")
 
 
 def create_app(
@@ -234,7 +241,7 @@ def create_app(
         ]
         try:
             answer = await openai_client().realtime.calls.create(
-                sdp=offer, session=agent.session_config(open_incidents)
+                sdp=offer, session=agent.session_config(open_incidents, lang=request.query_params.get("lang"))
             )
         except OpenAIError as exc:
             # Upstream messages can echo part of the key, so they stay in the server log.
@@ -247,7 +254,7 @@ def create_app(
             log.warning("no call id in the call setup response; incidents will not be reported")
         return Response(
             content=answer.text, media_type="application/sdp",
-            headers={"X-Opening-Instructions": agent.opening_instructions()},
+            headers={"X-Opening-Instructions": _header_safe(agent.opening_instructions(request.query_params.get("lang")))},
         )
 
     @app.post("/api/officer/call")
@@ -265,7 +272,7 @@ def create_app(
         current = store.get(incident)
         try:
             answer = await openai_client().realtime.calls.create(
-                sdp=offer, session=briefing_session_config(current, agency)
+                sdp=offer, session=briefing_session_config(current, agency, request.query_params.get("lang"))
             )
         except OpenAIError as exc:
             log.error("briefing call setup failed: %s", exc)

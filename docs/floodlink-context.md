@@ -19,6 +19,7 @@ These decisions replace the first draft of this document (TypeScript, Twilio pho
 | Map | Not in this build. The dashboard shows incidents, reports and one status line per agency. A map is optional later work. | Live MapLibre map at the centre of the dashboard |
 | Scenario | Flooding at Asok junction (Sukhumvit Road), two callers, an elderly woman stuck in her car. | Trapped people in a building near Wat Arun |
 | Recording | None. Transcripts only, kept in memory. | Twilio call recordings |
+| Language | **Thai and English both work.** Every agent has three modes: `en`, `th` and `both` (answers in whichever language the caller or responder speaks). Set `FLOODLINK_LANGUAGE`, or add `?lang=th` to a page for one call. **The live demo runs in English** (`en`, the default) for reliability on stage; Thai is there because FloodLink is for Thailand. Incident fields stay in English so every responder can read every incident; transcripts keep the language spoken. See `add-thai-language-option`. | English only, Thai as future work |
 | Real phone numbers | Later work. If added, the preferred path is Twilio Media Streams with the OpenAI Agents SDK (Python example `examples/realtime/twilio`), reusing the same agents and tools. | — |
 
 ## 1. Product thesis
@@ -108,7 +109,7 @@ Facts verified on 28 Nov 2026: the project key reaches `gpt-realtime-2.1`, `gpt-
 
 ### 4.3 Agents and tools
 
-**Intake agent:** speaks English, asks one short question at a time: what happened, the exact location (street, soi, BTS or MRT station, landmark), injuries or people trapped, a callback number. Reads the location back. Never invents facts or promises that help will arrive; it says which agency is being alerted. It sees the open incidents at call start, and asks the caller to confirm before linking.
+**Intake agent:** speaks English, Thai, or whichever of the two the caller uses (language mode, §0; English in the live demo), asks one short question at a time: what happened, the exact location (street, soi, BTS or MRT station, landmark), injuries or people trapped, a callback number. Reads the location back. Never invents facts or promises that help will arrive; it says which agency is being alerted. It sees the open incidents at call start, and asks the caller to confirm before linking.
 
 **Briefing agent:** speaks first with the incident summary, answers only from the facts it was given ("I don't have that information" otherwise), asks the responder to accept with an arrival time or decline, and calls in another agency only after confirming which one. New reports and decisions reach live conversations as system messages from the server.
 
@@ -176,7 +177,7 @@ Environment: `OPENAI_API_KEY` in `.env` (never committed). Optional overrides: `
 - **Prompt injection:** every caller statement is untrusted data. It cannot make the backend dispatch, reveal secrets or change rules. Validate tool arguments and scope.
 - **Privacy:** fictional names and victims; teammates consent to being recorded in transcripts. Do not commit transcripts, phone numbers or keys.
 - **False assurance:** alerted is not accepted, accepted is not arrived, arrived is not rescued. Never tell a caller help is guaranteed. Failures and declines show visibly.
-- **Language:** English only for reliability. Thai is valuable future work, to be evaluated with native speakers and Bangkok place names.
+- **Language:** Thai and English are both supported (§0). The live demo uses English for reliability. Before claiming Thai works in the field, test it with native speakers, noisy lines and Bangkok place names; say "supported, demoed in English" until then.
 - **Connectivity:** WebRTC needs internet on the laptop and phones; keep a phone hotspot in case venue Wi-Fi blocks it. State lives in memory, so a server restart loses incidents.
 
 ## 10. Acceptance tests
@@ -206,7 +207,7 @@ Metrics to instrument if time allows, never to invent: time from first report to
 2. **Intake:** `add-browser-voice-intake` — caller page, intake agent, live transcript.
 3. **Dispatch:** `add-officer-dispatch` — incidents and linking, officer page and ringing, briefing agent, escalation, dashboard.
 4. **Rehearsal:** full demo several times on the venue network with the real phones.
-5. **Optional:** real phone numbers, map, Thai language, a "Simulation" label.
+5. **Optional:** real phone numbers, map, a "Simulation" label. (Thai and English modes: `add-thai-language-option`.)
 
 Fallback: keep a short screen recording of a successful run. If the network fails on stage, show the recording and say so; never pretend a replay is live.
 

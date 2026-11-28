@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from codex_hack import agent
+from codex_hack import agent, language
 from codex_hack.incidents import AGENCY_LABELS, Incident
 
 STATUS_WORDS = {
@@ -12,13 +12,13 @@ STATUS_WORDS = {
 
 RULES = """\
 You are the dispatch AI of the Bangkok emergency centre, on a voice call with {responder} from {agency}.
-Speak English in short, calm sentences.
+{language_rule}
 
 Start speaking immediately, without waiting to be asked. In two or three sentences say: what happened, \
 the exact location, who is hurt, trapped or in danger, and how many callers reported it.{escalation_opening}
 
 Then answer the responder's questions using only the FACTS below. If the answer is not in the facts, \
-say "I don't have that information." Never invent details.
+{no_info} Never invent details.
 
 Ask whether they accept the incident and how many minutes until they arrive.
 - If they accept, call record_response with decision "accept" and eta_minutes.
@@ -88,7 +88,7 @@ def facts(incident: Incident, agency: str) -> str:
     return "\n".join(lines)
 
 
-def briefing_instructions(incident: Incident, agency: str) -> str:
+def briefing_instructions(incident: Incident, agency: str, lang: str | None = None) -> str:
     own = incident.assignment(agency)
     escalation = ""
     if own and own.requested_by:
@@ -98,12 +98,14 @@ def briefing_instructions(incident: Incident, agency: str) -> str:
         responder=(own.responder if own and own.responder else "a responder"),
         agency=AGENCY_LABELS[agency],
         escalation_opening=escalation,
+        language_rule=language.BRIEFING_RULES[language.mode(lang)],
+        no_info=language.NO_INFO[language.mode(lang)],
     )
     return f"{rules}\n\nFACTS\n{facts(incident, agency)}"
 
 
-def briefing_session_config(incident: Incident, agency: str) -> dict:
-    config = agent.session_config()
-    config["instructions"] = briefing_instructions(incident, agency)
+def briefing_session_config(incident: Incident, agency: str, lang: str | None = None) -> dict:
+    config = agent.session_config(lang=lang)
+    config["instructions"] = briefing_instructions(incident, agency, lang)
     config["tools"] = [RECORD_RESPONSE_TOOL, REQUEST_AGENCY_TOOL]
     return config

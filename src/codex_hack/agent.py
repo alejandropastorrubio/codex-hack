@@ -2,16 +2,19 @@
 
 import os
 
+from codex_hack import language
+
 DEFAULT_MODEL = "gpt-realtime-2.1"
 DEFAULT_TRANSCRIBE_MODEL = "gpt-live-transcribe"
 VOICE = "marin"
 
-GREETING = "Bangkok emergency line, what is your emergency?"
+# English greeting; see language.GREETINGS for Thai and bilingual.
+GREETING = language.GREETING_EN
 
 INSTRUCTIONS = """\
 You are the voice agent answering a Bangkok emergency line. Callers are Bangkok residents and visitors.
 
-Speak English. Stay calm and keep every reply to one or two short sentences. Ask one question at a time.
+{language_rule} Stay calm and keep every reply to one or two short sentences. Ask one question at a time.
 
 Find out, asking only for what you do not know yet:
 1. What happened.
@@ -74,10 +77,7 @@ REPORT_INCIDENT_TOOL = {
 }
 
 # Place names that help the transcription model spell Bangkok locations.
-KEYWORDS = [
-    "Bangkok", "Sukhumvit", "Asok", "Silom", "Siam", "Ratchada", "Lat Phrao",
-    "Phaya Thai", "soi", "BTS", "MRT",
-]
+KEYWORDS = language.KEYWORDS_EN  # Thai-script names are added in th and both modes
 
 # Transcription models that take `languages` and `keywords` instead of `language`.
 _MULTI_LANGUAGE_MODELS = {"gpt-live-transcribe", "gpt-transcribe"}
@@ -91,20 +91,23 @@ def transcribe_model() -> str:
     return os.getenv("TRANSCRIBE_MODEL") or DEFAULT_TRANSCRIBE_MODEL
 
 
-def transcription_config() -> dict:
+def transcription_config(lang: str | None = None) -> dict:
+    m = language.mode(lang)
     name = transcribe_model()
     if name in _MULTI_LANGUAGE_MODELS:
-        return {"model": name, "languages": ["en"], "keywords": KEYWORDS}
-    return {"model": name, "language": "en"}
+        return {"model": name, "languages": language.TRANSCRIPTION_LANGUAGES[m], "keywords": language.keywords(m)}
+    if m == "both":
+        return {"model": name}  # single-language models auto-detect when no language is given
+    return {"model": name, "language": m}
 
 
-def opening_instructions() -> str:
+def opening_instructions(lang: str | None = None) -> str:
     """Instructions for the first response, which the page triggers once audio is ready."""
-    return f'Say exactly: "{GREETING}"'
+    return f'Say exactly: "{language.GREETINGS[language.mode(lang)]}"'
 
 
-def intake_instructions(open_incidents: list[dict] | None = None) -> str:
-    text = INSTRUCTIONS + REPORTING_RULES
+def intake_instructions(open_incidents: list[dict] | None = None, lang: str | None = None) -> str:
+    text = INSTRUCTIONS.replace("{language_rule}", language.INTAKE_RULES[language.mode(lang)]) + REPORTING_RULES
     if open_incidents:
         listed = "\n".join(
             f"- {i['id']}: {i['type']} at {i['location']}. {i['summary']} ({i['reports']} report(s))"
@@ -114,17 +117,18 @@ def intake_instructions(open_incidents: list[dict] | None = None) -> str:
     return text
 
 
-def session_config(open_incidents: list[dict] | None = None) -> dict:
-    """Realtime session for an intake call. `open_incidents` lets the agent link repeat reports."""
+def session_config(open_incidents: list[dict] | None = None, lang: str | None = None) -> dict:
+    """Realtime session for an intake call. `open_incidents` lets the agent link repeat reports.
+    `lang` is en, th or both (see codex_hack.language); None uses FLOODLINK_LANGUAGE, default English."""
     return {
         "type": "realtime",
         "model": model(),
-        "instructions": intake_instructions(open_incidents),
+        "instructions": intake_instructions(open_incidents, lang),
         "tools": [REPORT_INCIDENT_TOOL],
         "tool_choice": "auto",
         "audio": {
             "input": {
-                "transcription": transcription_config(),
+                "transcription": transcription_config(lang),
                 "turn_detection": {"type": "semantic_vad"},
                 "noise_reduction": {"type": "near_field"},
             },

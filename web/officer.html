@@ -500,7 +500,8 @@ async function boot() {
     transcript.clear();
     setCallState("connecting");
     show("call");
-    const endpoint = `/api/officer/call?incident=${encodeURIComponent(id)}&agency=${encodeURIComponent(me.agency)}&name=${encodeURIComponent(me.name)}`;
+    const endpoint = `/api/officer/call?incident=${encodeURIComponent(id)}&agency=${encodeURIComponent(me.agency)}&name=${encodeURIComponent(me.name)}` +
+      (new URLSearchParams(location.search).get("lang") ? `&lang=${encodeURIComponent(new URLSearchParams(location.search).get("lang"))}` : "");
     call.handle = startCall({
       endpoint,
       audioEl: ui.audio,
