@@ -26,7 +26,7 @@ async def say(flow, call_id, item_id, text):
 
 async def police_briefing(flow):
     """Two linked reports, police answered. Returns the police briefing call id."""
-    flow.subs = {"police": flow.on_duty("police", "Somchai"), "fire": flow.on_duty("fire", "Niran")}
+    flow.subs = {"police": flow.on_duty("police", "Somchai"), "rescue": flow.on_duty("rescue", "Niran")}
     first = await flow.caller()
     await say(flow, first, "c1", "Asok is flooded knee-high.")
     await flow.tool(first, "report_incident", FLOOD)
@@ -56,10 +56,10 @@ def test_instructions_hold_the_facts():
 def test_escalation_briefing_names_who_asked():
     async def scenario(flow):
         briefing, _, _ = await police_briefing(flow)
-        await flow.tool(briefing, "request_agency", {"agency": "fire", "reason": "rescue boat for a trapped woman"})
+        await flow.tool(briefing, "request_agency", {"agency": "rescue", "reason": "rescue boat for a trapped woman"})
         incident = flow.store.get("INC-1")
-        await flow.answer("INC-1", "fire", "Niran")
-        return briefing_session_config(incident, "fire")["instructions"]
+        await flow.answer("INC-1", "rescue", "Niran")
+        return briefing_session_config(incident, "rescue")["instructions"]
 
     text = run(scenario)
     assert "Somchai from Police (191) requested you" in text
@@ -85,17 +85,17 @@ def test_accept_and_decline_are_recorded():
 def test_request_agency_dispatches_once():
     async def scenario(flow):
         briefing, _, _ = await police_briefing(flow)
-        first = await flow.tool(briefing, "request_agency", {"agency": "fire", "reason": "rescue boat"})
-        fire_sub = flow.subs["fire"]
-        while not fire_sub.queue.empty():
-            fire_sub.queue.get_nowait()
-        again = await flow.tool(briefing, "request_agency", {"agency": "fire", "reason": "rescue boat"})
-        return first, again, flow.store.get("INC-1"), fire_sub.queue.empty()
+        first = await flow.tool(briefing, "request_agency", {"agency": "rescue", "reason": "rescue boat"})
+        rescue_sub = flow.subs["rescue"]
+        while not rescue_sub.queue.empty():
+            rescue_sub.queue.get_nowait()
+        again = await flow.tool(briefing, "request_agency", {"agency": "rescue", "reason": "rescue boat"})
+        return first, again, flow.store.get("INC-1"), rescue_sub.queue.empty()
 
     first, again, incident, no_new_ring = run(scenario)
     assert no_new_ring
     assert first["dispatched"] is True and first["status"] == "ringing"
-    fire = incident.assignment("fire")
-    assert fire.requested_by == {"name": "Somchai", "agency": "police", "reason": "rescue boat"}
+    rescue = incident.assignment("rescue")
+    assert rescue.requested_by == {"name": "Somchai", "agency": "police", "reason": "rescue boat"}
     assert again["already_dispatched"] is True and again["status"] == "ringing"
-    assert [a.agency for a in incident.assignments] == ["police", "fire"]
+    assert [a.agency for a in incident.assignments] == ["police", "rescue"]

@@ -27,7 +27,7 @@ log = logging.getLogger("codex_hack")
 
 class IncidentReport(BaseModel):
     incident_type: Literal["flood", "fire", "medical", "crime", "traffic", "other"] = "other"
-    agency: Literal["police", "ambulance", "fire"]
+    agency: Literal["police", "rescue"]
     location: str
     summary: str
     injuries: str = "unknown"
@@ -151,7 +151,7 @@ def create_app(
         incident, from_agency = store.incident_for_call(call_id)
         target = args.get("agency")
         if target not in AGENCIES:
-            return {"error": "agency must be police, ambulance or fire."}
+            return {"error": "agency must be police or rescue."}
         existing = incident.assignment(target)
         if existing:
             return {"already_dispatched": True, "agency": AGENCY_LABELS[target], "status": existing.status,
@@ -194,7 +194,10 @@ def create_app(
         return FileResponse(WEB_DIR / "call.html")
 
     @app.get("/officer")
+    @app.get("/police")
+    @app.get("/rescue")
     async def officer_page() -> FileResponse:
+        # One page; /police and /rescue lock the agency and its look.
         return FileResponse(WEB_DIR / "officer.html")
 
     @app.get("/dashboard")

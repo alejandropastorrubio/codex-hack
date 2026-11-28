@@ -35,7 +35,7 @@ Alternative: the browser forwards tool calls to the server over HTTP and passes 
 `src/codex_hack/incidents.py`:
 - **Incident:** id, type, location, summary, injuries, callback numbers, `reports` and `assignments`.
 - **Report:** caller call ID, time, transcript as `{role, text, item_id}` lines, connected flag.
-- **Assignment:** one per agency (police, ambulance, fire). Holds status (ringing, in_briefing, accepted, declined, unanswered, no_unit), responder name, arrival minutes, decline reason, `requested_by` (responder name and reason, for escalations), briefing call ID and briefing transcript.
+- **Assignment:** one per agency (police, rescue). Holds status (ringing, in_briefing, accepted, declined, unanswered, no_unit), responder name, arrival minutes, decline reason, `requested_by` (responder name and reason, for escalations), briefing call ID and briefing transcript.
 
 This matches the specs: linked reports add a report, and escalation adds an assignment.
 
@@ -59,13 +59,13 @@ Two cases:
 - A decision, a timeout, or an escalation's outcome goes to every connected caller of the incident.
 - A newly linked report goes to every in-briefing call of the incident.
 
-In both, the server sends `conversation.item.create` with a `system` message ("Dispatch update: fire accepted, Niran, about 5 minutes. Tell the caller now.") and then `response.create`. If a response is in progress, `response.create` would be rejected, so each sideband keeps a small queue that it drains on `response.done`.
+In both, the server sends `conversation.item.create` with a `system` message ("Dispatch update: rescue center accepted, Niran, about 5 minutes. Tell the caller now.") and then `response.create`. If a response is in progress, `response.create` would be rejected, so each sideband keeps a small queue that it drains on `response.done`.
 
 **6. Full-state events over Server-Sent Events.**
 `src/codex_hack/events.py` is an async broadcaster with `GET /api/events`.
 - Every change publishes the whole incident (`{"type": "incident", ...}`), and every duty change publishes the whole roster (`{"type": "duty", ...}`). Pages replace what they show instead of applying deltas.
 - `?role=dashboard` receives everything.
-- `?role=officer&agency=fire&name=Niran` receives `ring` and `ring_stop` events for its agency, plus a fresh `ring` whenever a ringing incident changes. The stream counts as on duty while it is open.
+- `?role=officer&agency=rescue&name=Niran` receives `ring` and `ring_stop` events for its agency, plus a fresh `ring` whenever a ringing incident changes. The stream counts as on duty while it is open.
 - New subscribers get a snapshot first. A keepalive comment goes out every 15 seconds.
 
 Alternative: WebSocket. Rejected because pages never send on it: answers go through HTTP. EventSource also reconnects by itself and passes through cloudflared.
@@ -84,7 +84,7 @@ Event contract. Each SSE message is one unnamed `data:` line of JSON with a `typ
   1. `{type: "hello", name, agency}`.
   2. A `{type: "ring", incident}` for every assignment of that agency that is already ringing.
   3. Then further `ring` events, and `{type: "ring_stop", incident_id, reason: "taken" | "unanswered", taken_by}`.
-- **Answer.** `POST /api/officer/call?incident=INC-1&agency=fire&name=Niran` with the SDP offer as body. It returns the SDP answer (200), 404 for an unknown incident or agency, 409 when the assignment is not ringing, or 502 on upstream errors.
+- **Answer.** `POST /api/officer/call?incident=INC-1&agency=rescue&name=Niran` with the SDP offer as body. It returns the SDP answer (200), 404 for an unknown incident or agency, 409 when the assignment is not ringing, or 502 on upstream errors.
 
 **7. Ringing and claiming per assignment.**
 `src/codex_hack/dispatch.py`:
@@ -104,7 +104,7 @@ The tools are `record_response` and `request_agency`. As on the intake page, the
 
 **9. Shared front-end call code: `web/voice.js`.**
 An ES module with `startCall({endpoint, greeting, onLine, onState})` that returns `hangup()`. It takes the getUserMedia, peer connection, data channel and transcript-row logic out of `web/call.html`, which then imports it. The server mounts `web/` at `/web` and serves `/officer` and `/dashboard`.
-- **Officer page.** "Go on duty" unlocks the AudioContext for the ring tone, asks for the microphone up front, and takes a Screen Wake Lock. The ring is a Web Audio tone pattern plus `navigator.vibrate` where supported. A ringing card shows type, location, summary, report count and, for escalations, "requested by".
+- **Officer page.** "Go on duty" unlocks the AudioContext for the ring tone, asks for the microphone up front, and takes a Screen Wake Lock. The ring is a Web Audio tone pattern plus `navigator.vibrate` where supported. A ringing card shows type, location, summary, report count and, for escalations, "requested by". The page looks like a phone call and has a theme and ringtone per agency; `/police` and `/rescue` serve the same page with the agency locked.
 - **Dashboard.** Large type. Three agency columns for responders on duty. Incident cards show one status line per agency, a reports counter, and collapsible transcripts per caller and per briefing.
 
 **10. Phones reach the laptop through a cloudflared quick tunnel.**

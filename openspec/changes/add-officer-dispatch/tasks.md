@@ -42,8 +42,8 @@ Group 1 comes first. After it, groups 2 to 4 (server) and group 5 (pages) can go
   - the instructions contain the incident fields, both report transcripts, the other agencies' statuses and `requested_by`;
   - accept stores the name and arrival time;
   - decline stores the reason;
-  - `request_agency` dispatches fire with `requested_by`;
-  - a second request for fire rings nobody, and its output reports fire's status.
+  - `request_agency` dispatches rescue with `requested_by`;
+  - a second request for rescue rings nobody, and its output reports rescue's status.
 - [x] 4.3 Relay decisions, timeouts and escalation outcomes to connected callers as system messages, skipping disconnected ones (design decision 5). Write the end-to-end flow and module map in `docs/architecture.md`. Verify with `tests/test_relays.py`: an accept reaches the connected caller and not the disconnected one. Also check that every module named in `docs/architecture.md` exists.
 
 ## 5. Pages
@@ -65,11 +65,11 @@ Group 1 comes first. After it, groups 2 to 4 (server) and group 5 (pages) can go
 ## 6. End-to-end check
 
 - [x] 6.1 Run `uv run pytest` and `openspec validate add-officer-dispatch`, and verify both pass.
-- [ ] 6.2 Rehearse the demo with the laptop as caller and two phones (police and fire) through the tunnel, earphones on the phones:
+- [ ] 6.2 Rehearse the demo with the laptop as caller and two phones (police and rescue center) through the tunnel, earphones on the phones:
   1. Caller one reports Asok junction flooded knee-high with cars stalling, and police rings.
   2. Caller two reports the water rising at Asok with an elderly woman stuck in her car. The agent asks to confirm, then links the report.
-  3. Police answers, is briefed on both reports, asks how deep the water is, and asks for a rescue boat from the firefighters.
-  4. Fire rings with "requested by", answers and accepts with 5 minutes.
+  3. Police answers, is briefed on both reports, asks how deep the water is, and asks for a rescue boat from the rescue center.
+  4. The rescue center rings with "requested by", answers and accepts with 5 minutes.
   5. If caller two is still connected, they hear it.
   6. The dashboard shows every step.
 

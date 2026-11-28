@@ -72,7 +72,7 @@ def test_claim_only_from_ringing():
     with pytest.raises(NotRinging):
         store.claim(incident.id, "police", "Niran")
     with pytest.raises(KeyError):
-        store.claim(incident.id, "fire", "Niran")
+        store.claim(incident.id, "rescue", "Niran")
     with pytest.raises(KeyError):
         store.claim("INC-99", "police", "Niran")
 
@@ -80,14 +80,14 @@ def test_claim_only_from_ringing():
 def test_decision_fields_and_briefing_transcript():
     store, _ = make_store()
     incident = flood(store)
-    store.add_assignment(incident.id, "fire", "ringing", requested_by={"name": "Somchai", "agency": "police", "reason": "boat"})
-    store.claim(incident.id, "fire", "Niran")
-    store.register_briefing(incident.id, "fire", "rtc_brief")
+    store.add_assignment(incident.id, "rescue", "ringing", requested_by={"name": "Somchai", "agency": "police", "reason": "boat"})
+    store.claim(incident.id, "rescue", "Niran")
+    store.register_briefing(incident.id, "rescue", "rtc_brief")
     store.append_line("rtc_brief", "responder", "We'll bring a boat, five minutes.", "b1")
-    store.update_assignment(incident.id, "fire", status="accepted", eta_minutes=5)
-    fire = incident.assignment("fire")
-    assert (fire.status, fire.responder, fire.eta_minutes) == ("accepted", "Niran", 5)
-    assert fire.transcript[0].role == "responder"
+    store.update_assignment(incident.id, "rescue", status="accepted", eta_minutes=5)
+    rescue = incident.assignment("rescue")
+    assert (rescue.status, rescue.responder, rescue.eta_minutes) == ("accepted", "Niran", 5)
+    assert rescue.transcript[0].role == "responder"
     assert incident.reports[0].transcript == []
 
 

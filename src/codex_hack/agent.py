@@ -29,8 +29,8 @@ REPORTING_RULES = """\
 Reporting:
 - As soon as you know what happened, where, and whether anyone is hurt or trapped, call report_incident. \
 Do not wait for the callback number; call report_incident again later to add it.
-- Choose the agency: fire for fires and for rescuing trapped people, ambulance for medical emergencies, \
-police for crime, traffic accidents, flooding where nobody is trapped, and anything else.
+- Choose the agency: rescue for anyone trapped, hurt or needing evacuation, and for fires; \
+police for crime, traffic accidents, flooding where nobody is in danger, and anything else.
 - After report_incident returns, follow its "instruction" field, then keep collecting what is missing \
 and ask the caller to stay on the line.
 - When a system message starting with "Dispatch update" arrives, tell the caller straight away in one or two sentences.
@@ -56,9 +56,9 @@ REPORT_INCIDENT_TOOL = {
             "incident_type": {"type": "string", "enum": ["flood", "fire", "medical", "crime", "traffic", "other"]},
             "agency": {
                 "type": "string",
-                "enum": ["police", "ambulance", "fire"],
-                "description": "First agency to alert: fire for fires and rescuing trapped people, ambulance for "
-                "medical emergencies, police for crime, traffic accidents, flooding where nobody is trapped, and anything else.",
+                "enum": ["police", "rescue"],
+                "description": "First agency to alert: rescue (the rescue center) for anyone trapped, hurt or needing "
+                "evacuation, and for fires; police for crime, traffic accidents, flooding where nobody is in danger, and anything else.",
             },
             "location": {"type": "string", "description": "Location as the caller gave it, e.g. 'Asok junction, Sukhumvit'."},
             "summary": {"type": "string", "description": "One sentence on what is happening now."},

@@ -11,7 +11,7 @@ TSIN x OpenAI Codex Hackathon, 28 Nov 2026, track **Smart Cities and Global Conn
 
 ## Product: FloodLink
 
-We are building **FloodLink**: during a flood, citizens report by voice from a web page and the AI agent turns their calls into one linked incident. The on-duty police officer's phone rings on an officer web page with a voice briefing. When the officer asks for it, the agent rings fire and rescue, who accept with an arrival time. A live dashboard shows every step. Team of 4 humans, several agents.
+We are building **FloodLink**: during a flood, citizens report by voice from a web page and the AI agent turns their calls into one linked incident. The on-duty police officer's phone rings on an officer web page with a voice briefing. When the officer asks for it, the agent rings the rescue center, which accepts with an arrival time. A live dashboard shows every step. Team of 4 humans, several agents.
 
 Read [docs/floodlink-context.md](docs/floodlink-context.md) before proposing or building anything: decisions, product thesis, demo script (stages 0–5), architecture, data model, safety rules and non-goals. Build-level design lives in the OpenSpec changes (`add-browser-voice-intake`, `add-officer-dispatch`).
 
