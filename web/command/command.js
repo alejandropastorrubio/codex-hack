@@ -402,9 +402,6 @@ function setFeed(feed) {
   state.feed = feed;
   $("feed-status").dataset.feed = feed === "live" ? "live" : feed === "live-lost" ? "lost" : "replay";
   $("feed-label").textContent = feed === "live" ? "Live" : feed === "live-lost" ? "Reconnecting…" : SPEED !== 1 ? `Replay ×${SPEED}` : "Replay";
-  // The Simulation stamp marks the replay only. Live calls come from the FloodLink server.
-  const stamp = document.querySelector(".stamp-sim");
-  if (stamp) stamp.style.display = feed === "replay" ? "" : "none";
 }
 
 /* ---------------- derived ---------------- */
@@ -515,7 +512,7 @@ function detailHTML(c) {
     ? `<div class="wave-row"><button type="button" class="play" id="ev-play" aria-label="Play call"><svg><use href="#i-play"/></svg></button><canvas class="wave" id="ev-wave" role="img" aria-label="Call recording. Click to seek."></canvas><span class="clip-time" id="ev-time">0:00 / ${fmtDur(c.duration)}</span></div>`
     : "";
   const rows = lines.map((l) => `<button type="button" class="line ${l.role}" ${clipReady(c) && l.t0 != null ? `data-t0="${l.t0}" data-t1="${l.t1}"` : "disabled"}><span class="who">${l.role === "caller" ? "Caller" : "Agent"}</span><span>${esc(l.text)}</span></button>`).join("");
-  const note = [c.source === "sim" ? "Simulated call, synthetic voice" : "", c.caller.phone ? `callback ${esc(c.caller.phone)}` : ""].filter(Boolean).join(" · ");
+  const note = c.caller.phone ? `callback ${esc(c.caller.phone)}` : "";
   return `<div class="call-detail">${wave}<div class="lines" id="ev-lines" data-for="${esc(c.id)}">${rows || '<p class="fine">The transcript appears as the caller speaks.</p>'}</div>
     ${note ? `<p class="fine detail-note">${note.charAt(0).toUpperCase() + note.slice(1)}</p>` : ""}</div>`;
 }

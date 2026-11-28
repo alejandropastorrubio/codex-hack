@@ -69,10 +69,10 @@ Group 1 comes first. After it, groups 2 to 4 (server) and group 5 (pages) can go
   1. Caller one reports Asok junction flooded knee-high with cars stalling, and police rings.
   2. Police answers, is briefed, and passes the incident to the rescue center. Police shows handed over and does not ring again.
   3. The rescue center rings with "requested by", answers and accepts with 5 minutes. Caller one, if still connected, hears it.
-  4. Caller two reports the water rising at Asok with an elderly woman stuck in her car. The agent asks to confirm, links the report and says the rescue center is already on the way with the minutes left. Police does not ring.
+  4. Caller two reports the water rising at Asok with an elderly woman stuck in her car. The agent links the report without asking and says it is already reported and the rescue center is on the way, with the minutes left. Police does not ring.
   5. The dashboard shows every step.
 
-  Also run the "not the same incident" case once. Note results and Codex involvement in `docs/codex-usage.md`.
+  Also report a flood at another place once: it must become a new incident. Note results and Codex involvement in `docs/codex-usage.md`.
 
 ## 7. Faster call script
 
@@ -90,6 +90,11 @@ Group 1 comes first. After it, groups 2 to 4 (server) and group 5 (pages) can go
 
 - [x] 9.1 Remove `agency` from `report_incident` and the intake instructions; the server dispatches every new incident to police. Verify with a test that a trapped person still rings police only.
 - [x] 9.2 Police briefing: when the facts show someone trapped, hurt or in danger, or a fire, the opening recommends the rescue center and asks whether police takes it or passes it on. Verify `uv run pytest` and `openspec validate --all` pass.
+
+## 10. Urgent, no confirmations
+
+- [x] 10.1 Intake and briefing instructions sound urgent (short, firm, no pleasantries) and the voice plays slightly faster. No read-back after reporting; a matching repeat call is linked without asking; the briefing closes without repeating the decision. Verify the session config with the API and `uv run pytest`.
+- [x] 10.2 Remove the "Simulation" label from the police command page (team decision), keeping the Replay/Live feed label. Verify in the browser.
 
 ## Workflow follow-up
 

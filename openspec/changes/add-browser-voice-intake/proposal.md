@@ -9,7 +9,7 @@ The demo starts with someone reporting an emergency to an AI agent, and nothing 
 - A web page with Call and Hang up buttons: the caller talks through the microphone and hears the agent.
 - A live transcript on the page: caller and agent lines in conversation order.
 - A local server that holds the OpenAI key and sets up the WebRTC call, so the browser never sees the key.
-- An English-speaking Bangkok emergency line agent that greets the caller, then asks what happened, the exact location (street, soi, BTS or MRT station, landmark), and whether anyone is hurt, without repeating each answer, and reads what happened and the location back once.
+- An English-speaking Bangkok emergency line agent that greets the caller, then asks what happened, the exact location (street, soi, BTS or MRT station, landmark), and whether anyone is hurt, with urgency and without repeating or confirming anything.
 - Agent settings (instructions, voice, transcription) in one module that the later phone-number path can reuse.
 
 ## Users and demo

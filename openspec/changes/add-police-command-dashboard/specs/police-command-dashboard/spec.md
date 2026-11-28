@@ -24,8 +24,8 @@ Each call SHALL show the caller's name, a masked callback number, the time, the 
 - **WHEN** the officer plays a call's clip
 - **THEN** the waveform shows progress and the line being spoken is highlighted; clicking a line plays from that line
 
-### Requirement: AI output and simulation are labelled
-Facts extracted by AI SHALL be labelled as AI output to check against the clip. Unknown values SHALL be shown as unknown. Simulated calls SHALL be marked as simulated and the page SHALL show a persistent simulation label while any simulated data is shown.
+### Requirement: AI output and the feed are labelled
+Facts extracted by AI SHALL be labelled as AI output to check against the clip. Unknown values SHALL be shown as unknown. The top bar SHALL say whether the page shows the replay or live calls. The page SHALL NOT carry a "Simulation" label (team decision, 28 Nov 2026); the README and the pitch say it is a simulation.
 
 #### Scenario: Unknown injuries
 - **WHEN** a caller did not say whether anyone is hurt

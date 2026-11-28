@@ -101,14 +101,7 @@ time, .mono, .ref, .count { font-variant-numeric: tabular-nums; }
 
 .status { top: var(--gap); right: var(--gap); width: var(--sit-w); display: flex; align-items: center; gap: .5rem; padding: .45rem .45rem .45rem .9rem; }
 .status > * { flex: none; }
-.stamp-sim {
-  font-size: .75rem; font-weight: 600; line-height: 1.2; white-space: nowrap;
-  color: color-mix(in srgb, var(--high) 82%, var(--text)); background: var(--high-soft); border-radius: 6px; padding: .18rem .45rem;
-}
-/* One label for the feed: "Simulation" during the replay, the live feed's own state otherwise. */
-.status:has(.feed[data-feed="live"]) .stamp-sim, .status:has(.feed[data-feed="lost"]) .stamp-sim { display: none; }
 .status > .feed { display: inline-flex; flex: 0 1 auto; min-width: 0; align-items: center; gap: .35rem; font-size: .8rem; color: var(--text-2); white-space: nowrap; }
-.status > .feed[data-feed="replay"] { display: none; }
 #feed-label { overflow: hidden; text-overflow: ellipsis; }
 .feed-dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--text-3); flex: none; }
 .feed[data-feed="replay"] .feed-dot { background: var(--primary); }
