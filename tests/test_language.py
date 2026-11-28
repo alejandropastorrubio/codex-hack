@@ -101,7 +101,7 @@ def _incident():
 
 def test_english_briefing_is_unchanged():
     text = briefing_instructions(_incident(), "police")
-    assert "Always speak English, whatever language or accent you hear, in short, calm sentences." in text
+    assert "Always speak English, whatever language or accent you hear, in short, urgent sentences." in text
     assert language.NO_INFO_EN in text
 
 

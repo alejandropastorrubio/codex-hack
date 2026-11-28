@@ -43,7 +43,7 @@ If no responder of a dispatched agency answers within 90 seconds, the system SHA
 - **THEN** all rescue center pages for that incident stop ringing and the rescue center assignment is unanswered
 
 ### Requirement: Responder is briefed by voice
-Answering SHALL start a two-way voice conversation with a briefing agent that speaks first and states the incident type, location, injuries, and, for an escalation, who requested it and why. The opening SHALL end by asking whether the responder accepts and how many minutes until they arrive. For police, when the facts show someone trapped, hurt or in danger, or a fire, the opening SHALL instead recommend the rescue center and ask whether police takes it or passes it on; the decision stays with police. The agent SHALL NOT repeat the responder's words back or ask them to confirm what they said.
+Answering SHALL start a two-way voice conversation with a briefing agent that speaks first and states the incident type, location, injuries, and, for an escalation, who requested it and why. The opening SHALL end by asking whether the responder accepts and how many minutes until they arrive. For police, when the facts show someone trapped, hurt or in danger, or a fire, the opening SHALL instead recommend the rescue center and ask whether police takes it or passes it on; the decision stays with police.
 
 #### Scenario: Police briefing
 - **WHEN** the police responder answers the Asok junction flood incident with two reports
@@ -56,6 +56,13 @@ Answering SHALL start a two-way voice conversation with a briefing agent that sp
 #### Scenario: Escalation briefing
 - **WHEN** the rescue center responder answers a dispatch requested by police responder Somchai
 - **THEN** the agent's opening includes that Somchai of police requested the rescue center and the reason Somchai gave
+
+### Requirement: Briefing agent is urgent and never repeats
+The briefing agent SHALL speak in short, urgent sentences, SHALL NOT repeat the responder's words back, and SHALL NOT ask them to confirm what they said.
+
+#### Scenario: Responder gives an arrival time
+- **WHEN** the responder says "We're going, five minutes"
+- **THEN** the agent records it and ends the call in a few words, without saying the five minutes back
 
 ### Requirement: Briefing agent answers only from known facts
 The briefing agent SHALL answer the responder's questions using only the incident, its reports' transcripts and any escalation request, and SHALL say it does not know when the answer is not there.
@@ -76,7 +83,7 @@ When a report is linked to an incident during a briefing, the briefing agent SHA
 - **THEN** the briefing agent tells the police responder that a new report says the water has reached the car windows
 
 ### Requirement: Responder's decision is recorded
-The briefing agent SHALL ask the responder to accept or decline. An acceptance SHALL record an arrival time in minutes. A decline SHALL record the reason if given. Saying they are going counts as accepting. After recording, the agent SHALL state the decision and arrival time in one sentence and say goodbye.
+The briefing agent SHALL ask the responder to accept or decline. An acceptance SHALL record an arrival time in minutes. A decline SHALL record the reason if given. Saying they are going counts as accepting. After recording, the agent SHALL acknowledge in a few words and end the call, without repeating the decision or the arrival time.
 
 #### Scenario: Accept with arrival time
 - **WHEN** the rescue center responder says "We'll bring a boat, five minutes"

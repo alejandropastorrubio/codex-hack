@@ -40,9 +40,9 @@ Alternative: the browser forwards tool calls to the server over HTTP and passes 
 This matches the specs: linked reports add a report, and escalation adds an assignment.
 
 **3. Linking repeat reports: open incidents go into the intake instructions.**
-When `POST /api/call` builds the intake session, it adds a short list of open incidents (id, type, location, summary, report count) to the instructions. The rule added: if the caller's description matches one by place and kind, ask "Are you calling about the [type] at [location] already reported?", and on yes pass `same_incident_id`.
+When `POST /api/call` builds the intake session, it adds a short list of open incidents (id, type, location, summary, report count) to the instructions. The rule added: if the caller's description matches one by place and kind, pass `same_incident_id` without asking the caller (decided 28 Nov 2026: no confirmation questions, for speed).
 The agent sees this list only at call start. That is enough because callers come one at a time.
-Alternative: the server matches by location string after the report. Rejected because the caller should confirm, and the agent's question is visible in the demo.
+Alternative: the server matches by location string after the report. Rejected because the agent judges place and kind better than a string match.
 
 **4. Tools, all handled on the server.**
 - **Intake:** `report_incident(incident_type, location, summary, injuries, same_incident_id?)`.
@@ -53,7 +53,7 @@ Alternative: the server matches by location string after the report. Rejected be
   - `record_response(decision, eta_minutes?, reason?)`, where `decision` is accept or decline. Any other value is refused and nothing is recorded, so an unclear answer never reaches callers as a decline. Arrival minutes are read from `5`, `5.0` or "5 minutes".
   - `request_agency(agency, reason, hand_over)`. It dispatches that agency with `requested_by` set, unless that agency already has an assignment. With `hand_over`, the requesting assignment becomes `handed_over` with `handed_to` set, so it never rings again and no decline reaches callers. A responder who requests an agency and hangs up without deciding is handed over the same way, but only while that agency is ringing, in briefing or accepted: otherwise the responder is rung again, so the incident is never left with nobody. Handing over to one's own agency is refused. The output tells the agent which case happened, so it can answer as the spec says.
   - A linked report's output names each accepted agency, its responder and the minutes left (arrival minutes minus minutes since `accepted_at`), so the second caller hears that a unit is on the way without anyone being rung.
-- **Handling:** on `response.function_call_arguments.done`, the server validates the arguments with pydantic, applies them, sends `conversation.item.create` with a `function_call_output`, then `response.create`. The `report_incident` output tells the agent whether the incident is new, linked or no_unit, and the agency, so it says the right thing to the caller. For a new incident the output asks the agent to read back what happened and where in the same sentence: that is the only read-back of the call.
+- **Handling:** on `response.function_call_arguments.done`, the server validates the arguments with pydantic, applies them, sends `conversation.item.create` with a `function_call_output`, then `response.create`. The `report_incident` output tells the agent whether the incident is new, linked or no_unit, and the agency, so it says the right thing to the caller. Every output asks for one short sentence and no read-back of what the caller said.
 
 **5. System messages for updates into live conversations.**
 Two cases:
@@ -127,7 +127,7 @@ Pages are checked by hand.
 
 - [The SDK hides the `Location` header] → Call `/v1/realtime/calls` with httpx directly (multipart `sdp` and `session`). Decided in task 1.2.
 - [A sideband cannot attach to WebRTC calls] → The browser-forwarding fallback from decision 1, about one extra task. Decided in task 1.2 before anything else is built.
-- [The agent links a report that is not the same incident, or misses a match] → It must ask the caller to confirm. Rehearse both scenarios in task 6.2.
+- [The agent links a report that is not the same incident, or misses a match] → It links only on the same place and kind and otherwise reports a new incident; the caller hears that it was already reported. Rehearse both cases in task 6.2.
 - [The agent calls `request_agency` when the responder was only thinking aloud] → Speed wins: the agent requests it straight away, without asking the responder to confirm, and says which agency it alerted, so the responder can correct it at once. A duplicate request is harmless because of the already-dispatched rule, and the dashboard shows who asked and their words.
 - [Safari suspends the officer tab when the screen locks] → Wake lock, keep the page in the foreground, and EventSource reconnects.
 - [Caller laptop and responder phones hear each other on stage] → Earphones on the responder phones.

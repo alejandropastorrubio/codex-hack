@@ -45,7 +45,7 @@ _THAI_POLITE = "In Thai, speak politely as a female call-taker: end sentences wi
 _DATA_RULE = (
     "Write every report_incident field in English, so every responder and the dashboard can read it. "
     "Write the location as the caller said it; if they said it in Thai, add the English name in brackets, "
-    "for example 'แยกอโศก (Asok junction)'. Read the location back in the caller's language. "
+    "for example 'แยกอโศก (Asok junction)'. "
     "System messages from the server are in English: relay them to the caller in the caller's language."
 )
 
@@ -53,8 +53,7 @@ INTAKE_RULES: dict[str, str] = {
     "en": "Always speak English, whatever language or accent you hear.",
     "th": (
         "Speak Thai. Callers may use English words for places, roads or numbers: understand them and keep "
-        f"place names as the caller said them. {_THAI_POLITE} {_DATA_RULE} "
-        'To ask about an open incident, say: "ใช่เหตุ{type}ที่{location}ที่มีคนแจ้งไว้แล้วหรือเปล่าคะ"'
+        f"place names as the caller said them. {_THAI_POLITE} {_DATA_RULE}"
     ),
     "both": (
         "Answer in the language the caller speaks, Thai or English. If the caller switches language, "
@@ -63,13 +62,13 @@ INTAKE_RULES: dict[str, str] = {
 }
 
 BRIEFING_RULES: dict[str, str] = {
-    "en": "Always speak English, whatever language or accent you hear, in short, calm sentences.",
+    "en": "Always speak English, whatever language or accent you hear, in short, urgent sentences.",
     "th": (
-        f"Speak Thai in short, calm sentences. {_THAI_POLITE} The FACTS and caller conversations may be in "
+        f"Speak Thai in short, urgent sentences. {_THAI_POLITE} The FACTS and caller conversations may be in "
         "English or Thai: brief in Thai and keep place names as given."
     ),
     "both": (
-        "Start in English in short, calm sentences. If the responder answers in Thai, continue in Thai. "
+        "Start in English in short, urgent sentences. If the responder answers in Thai, continue in Thai. "
         f"{_THAI_POLITE} The FACTS and caller conversations may be in English or Thai: brief in the "
         "language you are speaking and keep place names as given."
     ),

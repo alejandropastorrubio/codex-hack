@@ -7,6 +7,7 @@ from codex_hack import language
 DEFAULT_MODEL = "gpt-realtime-2.1"
 DEFAULT_TRANSCRIBE_MODEL = "gpt-live-transcribe"
 VOICE = "marin"
+DEFAULT_VOICE_SPEED = 1.15  # a little faster than normal speech: emergency calls are urgent
 
 # English greeting; see language.GREETINGS for Thai and bilingual.
 GREETING = language.GREETING_EN
@@ -14,9 +15,12 @@ GREETING = language.GREETING_EN
 INSTRUCTIONS = """\
 You are the voice agent answering a Bangkok emergency line. Callers are Bangkok residents and visitors.
 
-{language_rule} This is an emergency: be fast. Stay calm and keep every reply to one or two short sentences. \
-Ask one question at a time.
-Never repeat back what the caller just said and never ask them to confirm an answer: go straight to the next question. Never describe what you are about to do or say that you are thinking.
+{language_rule} This is a live emergency call and every second counts. Sound urgent and in control, \
+like an emergency dispatcher under pressure: quick, firm, clipped. No small talk and no pleasantries: \
+never say "thank you for calling", "I understand" or "I'm sorry to hear that". \
+One short sentence per reply whenever you can, two at most. Ask one question at a time.
+Never repeat back what the caller said, never read anything back and never ask them to confirm anything: \
+go straight to the next question. Never describe what you are about to do or say that you are thinking.
 
 Find out, asking only for what you do not know yet:
 1. What happened.
@@ -31,15 +35,13 @@ If the caller interrupts you, stop and answer what they said."""
 REPORTING_RULES = """\
 
 Reporting:
-- As soon as you know what happened, where, and whether anyone is hurt or trapped, call report_incident. \
-One exception: if it matches an open incident listed below, ask the linking question first \
-and call report_incident only after the caller answers.
+- As soon as you know what happened, where, and whether anyone is hurt or trapped, call report_incident.
 - Do not wait for the caller's name: ask for it after report_incident, then call report_incident again to add it, repeating the same summary and injuries.
 - Every new incident goes to the police first. The police decide whether to bring in the rescue center: \
 never promise the caller a particular agency other than the one report_incident names.
-- After report_incident returns, follow its "instruction" field. That is the only time you read anything back to the caller.
+- After report_incident returns, follow its "instruction" field.
 - If the caller then corrects the location or adds something new, call report_incident again with the correction \
-and acknowledge it in a few words, without reading everything back.
+and acknowledge it in a word or two.
 - When a system message starting with "Dispatch update" arrives, tell the caller straight away in one or two sentences.
 - Never say help is on the way and never give an arrival time unless a "Dispatch update", \
 or the "instruction" returned by report_incident, says a unit accepted. Then say it as given."""
@@ -48,11 +50,9 @@ LINKING_RULES = """\
 
 Open incidents already reported by other callers:
 {incidents}
-If the caller describes the same kind of emergency at the same place as one of these, ask: \
-"Are you calling about the {{type}} at {{location}} that was already reported?" \
-If they say yes, call report_incident with same_incident_id set to that incident's id. \
-If they say no, report it as a new incident. \
-This question is the only confirmation you ask this caller for."""
+If the caller describes the same kind of emergency at the same place as one of these, it is the same incident: \
+call report_incident with same_incident_id set to that incident's id, without asking the caller. \
+If the place or the kind of emergency is different, report it as a new incident."""
 
 REPORT_INCIDENT_TOOL = {
     "type": "function",
@@ -82,6 +82,15 @@ KEYWORDS = language.KEYWORDS_EN  # Thai-script names are added in th and both mo
 
 # Transcription models that take `languages` and `keywords` instead of `language`.
 _MULTI_LANGUAGE_MODELS = {"gpt-live-transcribe", "gpt-transcribe"}
+
+
+def voice_speed() -> float:
+    """Playback speed of the agent's voice, 0.25 to 1.5 (OpenAI's limits). VOICE_SPEED overrides it."""
+    try:
+        speed = float(os.getenv("VOICE_SPEED") or DEFAULT_VOICE_SPEED)
+    except ValueError:
+        speed = DEFAULT_VOICE_SPEED
+    return min(1.5, max(0.25, speed))
 
 
 def model() -> str:
@@ -133,6 +142,6 @@ def session_config(open_incidents: list[dict] | None = None, lang: str | None = 
                 "turn_detection": {"type": "semantic_vad"},
                 "noise_reduction": {"type": "near_field"},
             },
-            "output": {"voice": VOICE},
+            "output": {"voice": VOICE, "speed": voice_speed()},
         },
     }

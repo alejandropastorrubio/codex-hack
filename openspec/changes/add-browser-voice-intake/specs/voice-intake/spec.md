@@ -32,7 +32,7 @@ The system MUST NOT send the OpenAI API key, or any credential that grants gener
 - **THEN** no page, script or response delivered to the browser contains the OpenAI API key
 
 ### Requirement: Agent collects the emergency report
-The agent SHALL speak English, ask one short question at a time, and find out what happened, the exact location and whether anyone is hurt. It SHALL NOT ask for a callback number.
+The agent SHALL speak English, ask one short question at a time, and find out what happened, the exact location and whether anyone is hurt. It SHALL NOT ask for a callback number. It SHALL sound urgent: one short sentence per reply where it can, with no pleasantries or expressions of sympathy.
 
 #### Scenario: Caller reports a fire
 - **WHEN** the caller says there is a fire in a building
@@ -42,16 +42,16 @@ The agent SHALL speak English, ask one short question at a time, and find out wh
 - **WHEN** the caller gives a location without a street, soi, BTS or MRT station, or landmark
 - **THEN** the agent asks for one of those before moving on
 
-### Requirement: Agent reads the report back once
-The agent SHALL NOT repeat the caller's answers or ask the caller to confirm them while it collects the report. It SHALL read back what happened and the location once, in one sentence, when it has what happened, the location and injuries.
+### Requirement: Agent never repeats or confirms
+The agent SHALL NOT repeat the caller's answers, read the report back, or ask the caller to confirm anything.
 
 #### Scenario: No repetition between questions
 - **WHEN** the caller gives the location
 - **THEN** the agent asks the next missing question without repeating the location or asking whether it is right
 
-#### Scenario: Single read-back
+#### Scenario: No read-back
 - **WHEN** the agent has what happened, the location and injuries
-- **THEN** the agent reads back what happened and the location in one sentence, and does not read them back again later in the call
+- **THEN** it says help is being alerted without repeating what happened or where
 
 ### Requirement: Caller can interrupt the agent
 The system SHALL stop the agent's speech when the caller starts talking.

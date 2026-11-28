@@ -162,7 +162,7 @@ def create_app(
             if moved:
                 await tell_briefings(incident, f"Location corrected by the caller: {moved}. Tell the responder now.")
             return {"status": "updated", "incident_id": incident.id,
-                    "instruction": "Recorded. Acknowledge in a few words without reading anything back."}
+                    "instruction": "Recorded. Acknowledge in a word or two."}
 
         wanted = (report.same_incident_id or "").strip().upper()
         target = store.get(wanted)
@@ -182,14 +182,14 @@ def create_app(
             )
             coming = on_the_way(incident)
             instruction = (
-                f"Tell the caller {coming}, and that their details were added to the incident."
+                f"Tell the caller this incident is already reported and {coming}."
                 if coming else
-                "Tell the caller help is already being arranged for this incident and their details were passed on."
+                "Tell the caller this incident is already reported and help is already being arranged."
             )
             return {
                 "status": "linked", "incident_id": incident.id,
                 "agencies": [{"agency": AGENCY_LABELS[a.agency], "status": a.status} for a in incident.assignments],
-                "instruction": f"{instruction} Ask them to stay on the line. Do not read the location back.",
+                "instruction": f"{instruction} Tell them to stay on the line. One or two short sentences. Do not repeat what they told you.",
             }
 
         incident = store.create(call_id=call_id, type=report.incident_type, location=report.location,
@@ -197,15 +197,14 @@ def create_app(
         # Every new incident goes to police first; only a responder brings in the rescue center.
         assignment, _ = dispatcher.dispatch(incident.id, FIRST_AGENCY)
         label = AGENCY_LABELS[FIRST_AGENCY]
-        read_back = f"In one or two sentences, read back the {report.incident_type} at {incident.location}"
         if assignment.status == "no_unit":
             return {"status": "no_unit", "incident_id": incident.id, "agency": label,
-                    "instruction": f"{read_back}, say no unit is on duty and a dispatcher will follow up, "
-                    "and ask the caller to stay on the line."}
+                    "instruction": "In one short sentence, say no unit is on duty right now and a dispatcher will "
+                    "follow up, and tell the caller to stay on the line. Do not repeat what they told you."}
         return {"status": "dispatched", "incident_id": incident.id, "agency": label,
                 "responders_on_duty": broadcaster.on_duty(FIRST_AGENCY),
-                "instruction": f"{read_back}, say {label} is being alerted, and ask the caller to stay on the line. "
-                "Nobody has accepted yet: do not say anyone is on the way."}
+                "instruction": f"In one short sentence, say {label} is being alerted now and tell the caller to stay "
+                "on the line. Do not repeat what they told you. Nobody has accepted yet: do not say anyone is on the way."}
 
     async def record_response(call_id: str, args: dict) -> dict:
         incident, agency = store.incident_for_call(call_id)
@@ -213,7 +212,7 @@ def create_app(
         assignment = incident.assignment(agency)
         if assignment.status == "handed_over":
             return {"recorded": False, "instruction": f"This responder already passed the incident to "
-                    f"{AGENCY_LABELS[assignment.handed_to]}. Say goodbye."}
+                    f"{AGENCY_LABELS[assignment.handed_to]}. End the call in a few words."}
         decision = str(args.get("decision") or "").strip().lower()
         if decision not in {"accept", "decline"}:
             # Anything unclear must not be stored, least of all as a decline that callers then hear.
@@ -230,7 +229,7 @@ def create_app(
             await tell_callers(incident, f"Dispatch update: {label} could not take it. A dispatcher is arranging "
                                "another unit. Tell the caller now.")
         return {"recorded": True, "decision": decision,
-                "instruction": "In one sentence, state the decision and arrival time, then say goodbye."}
+                "instruction": "Acknowledge in a word or two and end the call. Do not repeat the decision or the arrival time."}
 
     async def request_agency(call_id: str, args: dict) -> dict:
         incident, from_agency = store.incident_for_call(call_id)
@@ -247,8 +246,8 @@ def create_app(
             if hand_over and existing.status not in {"declined", "unanswered", "no_unit", "handed_over"}:
                 store.update_assignment(incident.id, from_agency, status="handed_over", handed_to=target)
                 return {"already_dispatched": True, "handed_over": True, "agency": label, "status": existing.status,
-                        "instruction": f"Tell the responder {label} is already on it and has the incident now, "
-                        "then say goodbye."}
+                        "instruction": f"In a few words, tell the responder {label} is already on it and has the incident now, "
+                        "then end the call."}
             return {"already_dispatched": True, "agency": label, "status": existing.status,
                     "responder": existing.responder, "eta_minutes": existing.eta_minutes,
                     "instruction": "Tell the responder this agency is already on it, with its status."}
@@ -261,8 +260,8 @@ def create_app(
         if hand_over:
             store.update_assignment(incident.id, from_agency, status="handed_over", handed_to=target)
             return {"dispatched": True, "handed_over": True, "agency": label, "status": assignment.status,
-                    "instruction": f"Tell the responder {label} is being alerted and has the incident now, "
-                    "then say goodbye."}
+                    "instruction": f"In a few words, tell the responder {label} is being alerted and has the incident now, "
+                    "then end the call."}
         return {"dispatched": True, "agency": label, "status": assignment.status,
                 "instruction": "Tell the responder the agency is being alerted."}
 

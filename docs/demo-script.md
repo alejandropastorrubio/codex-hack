@@ -58,20 +58,19 @@ It is fast. It asks only for what it doesn't know yet, one short question at a t
 3. whether anyone is hurt or in danger;
 4. the caller's name (asked after the incident is reported, so it never holds up the alert).
 
-It reads back what happened and where **once**, when it says police is being alerted. It never says help is on the way until a responder accepts. If an open incident matches, it asks the linking question before reporting anything.
+It sounds urgent, never reads anything back and never asks for confirmation. It says police is being alerted, and never says help is on the way until a responder accepts. If an open incident matches, it links the call without asking.
 
 | Step | English (live demo) | Thai (`?lang=th`) |
 |---|---|---|
 | Greeting (fixed text) | "Bangkok emergency line, what is your emergency?" | "สายด่วนเหตุฉุกเฉินกรุงเทพฯ ค่ะ เกิดเหตุอะไรคะ" |
 | Location | "Where exactly is this? A road, soi, junction or BTS station is fine." | "เกิดเหตุที่ไหนคะ บอกชื่อถนน ซอย แยก หรือสถานีบีทีเอสได้เลยค่ะ" |
 | People | "Is anyone hurt, trapped or in danger?" | "มีคนบาดเจ็บ ติดอยู่ หรือตกอยู่ในอันตรายไหมคะ" |
-| Read-back + alert (new incident) | "A flood at Asok junction. Police (191) is being alerted. Please stay on the line." | "น้ำท่วมที่แยกอโศกนะคะ กำลังแจ้งตำรวจ 191 ให้ค่ะ กรุณาถือสายรอไว้ค่ะ" |
+| Alert (new incident) | "Police (191) is being alerted now. Stay on the line." | "กำลังแจ้งตำรวจ 191 ให้ค่ะ กรุณาถือสายรอไว้ค่ะ" |
 | Name | "Can I have your name?" | "ขอทราบชื่อด้วยค่ะ" |
-| Possible match | "Are you calling about the flood at Asok junction that was already reported?" | "ใช่เหตุน้ำท่วมที่แยกอโศกที่มีคนแจ้งไว้แล้วหรือเปล่าคะ" |
-| Linked, unit on the way | "Niran from the rescue center is already on the way and should arrive in about 3 minutes. Your details were added to the incident. Please stay on the line." | "คุณนิรันดร์จากศูนย์กู้ภัยกำลังไปค่ะ จะถึงในอีกประมาณสามนาที ข้อมูลของคุณเพิ่มเข้าไปในเหตุแล้วค่ะ กรุณาถือสายรอไว้ค่ะ" |
-| Linked, nobody accepted yet | "Help is already being arranged for this incident, and your details were passed on. Please stay on the line." | "เหตุนี้กำลังประสานความช่วยเหลืออยู่แล้ว และส่งข้อมูลของคุณต่อให้แล้วค่ะ กรุณาถือสายรอไว้ค่ะ" |
-| Location corrected | "Got it, Asok junction by the BTS." | "รับทราบค่ะ แยกอโศก ใกล้บีทีเอสนะคะ" |
-| Nobody on duty | "A flood at Asok junction. No unit is on duty right now; a dispatcher will follow up. Please stay on the line." | "น้ำท่วมที่แยกอโศกนะคะ ตอนนี้ยังไม่มีหน่วยประจำการ เจ้าหน้าที่ศูนย์จะติดต่อกลับค่ะ กรุณาถือสายรอไว้ค่ะ" |
+| Linked, unit on the way (no question) | "This is already reported. Niran from the rescue center is on the way, about 3 minutes. Stay on the line." | "เหตุนี้มีคนแจ้งไว้แล้วค่ะ คุณนิรันดร์จากศูนย์กู้ภัยกำลังไปค่ะ จะถึงในอีกประมาณสามนาที กรุณาถือสายรอไว้ค่ะ" |
+| Linked, nobody accepted yet | "This is already reported and help is already being arranged. Stay on the line." | "เหตุนี้มีคนแจ้งไว้แล้วค่ะ กำลังประสานความช่วยเหลืออยู่ กรุณาถือสายรอไว้ค่ะ" |
+| Location corrected | "Got it." | "รับทราบค่ะ" |
+| Nobody on duty | "No unit is on duty right now; a dispatcher will follow up. Stay on the line." | "ตอนนี้ยังไม่มีหน่วยประจำการ เจ้าหน้าที่ศูนย์จะติดต่อกลับค่ะ กรุณาถือสายรอไว้ค่ะ" |
 | Update: accepted | "Update: the rescue center accepted. Niran is on the way and will arrive in about 5 minutes." | "แจ้งความคืบหน้าค่ะ ศูนย์กู้ภัยรับเหตุแล้ว คุณนิรันดร์กำลังไป จะถึงในประมาณห้านาทีค่ะ" |
 | Update: no answer / declined | "Update: a dispatcher is arranging another unit." | "แจ้งความคืบหน้าค่ะ เจ้าหน้าที่ศูนย์กำลังจัดหน่วยอื่นให้ค่ะ" |
 
@@ -82,7 +81,7 @@ It reads back what happened and where **once**, when it says police is being ale
 | What happened | "The road at Asok junction is flooded. The water is knee-high and cars are stalling." | "ถนนตรงแยกอโศกน้ำท่วมค่ะ น้ำสูงถึงเข่า รถดับกันหลายคันแล้ว" |
 | Where exactly | "Asok junction, where Sukhumvit Road crosses Asok Montri, by the BTS." | "แยกอโศกค่ะ ตรงที่ถนนสุขุมวิทตัดกับถนนอโศกมนตรี ใกล้บีทีเอส" |
 | Hurt or in danger | "No, nobody's hurt." | "ไม่มีใครเจ็บค่ะ" |
-| *(agent reads back, says police is being alerted)* | | |
+| *(agent: police is being alerted, stay on the line)* | | |
 | Name | "Somsri." | "สมศรีค่ะ" |
 
 → INC-1: flood, Asok junction, nobody in danger. It goes to **police**, and Somchai's phone rings. Somsri stays on the line.
@@ -92,8 +91,7 @@ It reads back what happened and where **once**, when it says police is being ale
 | Agent asks | English (live demo) | Thai |
 |---|---|---|
 | What happened | "The water is rising really fast at Asok junction, and an elderly woman is stuck in her car." | "น้ำขึ้นเร็วมากที่แยกอโศกค่ะ มีคุณยายติดอยู่ในรถ ออกมาไม่ได้" |
-| "Are you calling about the flood at Asok junction…?" | "Yes, that's the one." | "ใช่ค่ะ เหตุเดียวกันเลย" |
-| *(agent: the rescue center is on the way, minutes left)* | | |
+| *(agent, without asking: already reported, the rescue center is on the way, minutes left)* | | |
 | Name | "Malee." | "มาลีค่ะ" |
 
 → Linked as report 2 on INC-1: the card now includes the trapped woman, and **nobody is rung**. Each report keeps its caller's name and words, so the record still has Somsri's "knee-high". The minutes Malee hears count down from Niran's "5 minutes".
@@ -122,7 +120,7 @@ If the agent doesn't have something, it says "I don't have that information." It
 |---|---|---|
 | Agent opens, unprompted | "Flooding at Asok junction, knee-high, cars stalling, nobody hurt, one caller. Somchai from police passed this incident to you: it needs a boat and a pump. Do you accept, and how many minutes until you arrive?" | "น้ำท่วมที่แยกอโศก น้ำสูงถึงเข่า รถดับหลายคัน ไม่มีผู้บาดเจ็บ มีผู้แจ้งหนึ่งรายค่ะ คุณสมชายจากตำรวจส่งเหตุนี้ให้ศูนย์กู้ภัย เพราะต้องใช้เรือและเครื่องสูบน้ำ รับเหตุไหมคะ อีกกี่นาทีถึงคะ" |
 | Niran | "Accept. We'll be there with a boat in 5 minutes." | "รับเหตุครับ จะนำเรือไป อีกห้านาทีถึง" |
-| Agent | "Accepted, about 5 minutes. Goodbye." | "รับทราบค่ะ ประมาณห้านาที ขอบคุณค่ะ" |
+| Agent | "Copy." | "รับทราบค่ะ" |
 
 → Caller one, still on the line, hears the update. If caller two's report arrives while Niran is still being briefed, the agent tells Niran what is new straight away.
 

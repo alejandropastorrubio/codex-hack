@@ -21,4 +21,6 @@
 
 ## 3. Verify
 
+- [ ] 3.0 Publish the page with its simulated data on GitHub Pages (`.github/workflows/pages.yml`, on every push to main that touches `web/command` or the brand files). On `*.github.io` the page opens the simulated data by default; `?mode=live` shows the live screen. Verify https://alejandropastorrubio.github.io/codex-hack/ loads the map, the calls and a clip.
+
 - [ ] 3.1 With the server running, make two live calls about Asok: both appear as LIVE rows in square E9 within 2 seconds, linked to one incident, and the agency lines follow the officer pages. Run `uv run pytest`.

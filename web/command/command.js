@@ -19,7 +19,10 @@ const AGENCY_SHORT = {police: "Police", rescue: "Rescue center"};
 // Replay speed for testers: ?speed=4 runs the two-minute replay in 30 s. Live mode ignores it.
 const SPEED = Math.min(20, Math.max(0.25, Number(params.get("speed")) || 1));
 // Live is the default: the page waits for real calls from the naga server. The simulated demo runs only on request (?mode=replay).
-const MODE = params.get("mode") === "replay" || params.get("feed") === "replay" ? "replay" : "live";
+// GitHub Pages has no naga server, so there the simulated data is the default and ?mode=live asks for the live screen.
+const STATIC_SITE = location.hostname.endsWith("github.io");
+const MODE = params.get("mode") === "replay" || params.get("feed") === "replay"
+  || (STATIC_SITE && params.get("mode") !== "live") ? "replay" : "live";
 const STYLES = {
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   night: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
@@ -414,9 +417,6 @@ function setFeed(feed) {
   state.feed = feed;
   $("feed-status").dataset.feed = feed === "live-lost" ? "lost" : feed;
   $("feed-label").textContent = FEED_LABEL[feed] || (SPEED !== 1 ? `Replay ×${SPEED}` : "Replay");
-  // The Simulation stamp marks the replay only. Live calls come from the FloodLink server.
-  const stamp = document.querySelector(".stamp-sim");
-  if (stamp) stamp.style.display = feed === "replay" ? "" : "none";
 }
 
 /* ---------------- derived ---------------- */
@@ -533,7 +533,7 @@ function detailHTML(c) {
     ? `<div class="wave-row"><button type="button" class="play" id="ev-play" aria-label="Play call"><svg><use href="#i-play"/></svg></button><canvas class="wave" id="ev-wave" role="img" aria-label="Call recording. Click to seek."></canvas><span class="clip-time" id="ev-time">0:00 / ${fmtDur(c.duration)}</span></div>`
     : "";
   const rows = lines.map((l) => `<button type="button" class="line ${l.role}" ${clipReady(c) && l.t0 != null ? `data-t0="${l.t0}" data-t1="${l.t1}"` : "disabled"}><span class="who">${l.role === "caller" ? "Caller" : "Agent"}</span><span>${esc(l.text)}</span></button>`).join("");
-  const note = [c.source === "sim" ? "Simulated call, synthetic voice" : "", c.caller.phone ? `callback ${esc(c.caller.phone)}` : ""].filter(Boolean).join(" · ");
+  const note = c.caller.phone ? `callback ${esc(c.caller.phone)}` : "";
   return `<div class="call-detail">${wave}<div class="lines" id="ev-lines" data-for="${esc(c.id)}">${rows || '<p class="fine">The transcript appears as the caller speaks.</p>'}</div>
     ${note ? `<p class="fine detail-note">${note.charAt(0).toUpperCase() + note.slice(1)}</p>` : ""}</div>`;
 }
@@ -1326,7 +1326,7 @@ function wire() {
     if (b.dataset.mode === MODE) return;
     const next = new URLSearchParams(location.search);
     if (b.dataset.mode === "replay") next.set("mode", "replay");
-    else { next.delete("mode"); next.delete("feed"); next.delete("speed"); }
+    else { next.delete("mode"); next.delete("feed"); next.delete("speed"); if (STATIC_SITE) next.set("mode", "live"); }
     location.search = next.toString();
   });
   document.addEventListener("keydown", (e) => {

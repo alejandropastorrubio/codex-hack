@@ -30,7 +30,8 @@ def test_new_incident_dispatches_first_agency():
     incident, output = run(scenario)
     assert output["status"] == "dispatched" and output["incident_id"] == "INC-1"
     assert "Police" in output["instruction"]
-    assert "read back the flood at Asok junction, Sukhumvit" in output["instruction"]
+    assert "Do not repeat what they told you." in output["instruction"]
+    assert "Asok" not in output["instruction"]  # no read-back
     assert [(a.agency, a.status) for a in incident.assignments] == [("police", "ringing")]
     assert incident.reports[0].transcript[0].text == "Asok is flooded."
 
@@ -61,7 +62,7 @@ def test_second_caller_sees_open_incidents_and_links():
     flow, instructions, output, briefing = run(scenario)
     incident = flow.store.get("INC-1")
     assert "INC-1: flood at Asok junction, Sukhumvit" in instructions
-    assert "Are you calling about" in instructions
+    assert "without asking the caller" in instructions and "Are you calling about" not in instructions
     assert output["status"] == "linked"
     assert len(incident.reports) == 2
     assert [a.agency for a in incident.assignments] == ["police"]  # not dispatched again
@@ -90,7 +91,7 @@ def test_repeated_report_on_the_same_call_updates():
     assert output["status"] == "updated"
     assert len(store.incidents) == 1
     assert store.get("INC-1").summary == "Water now waist-high."
-    assert "without reading anything back" in output["instruction"]
+    assert "Acknowledge in a word or two" in output["instruction"]
 
 
 def test_reporting_caller_corrects_the_location():
@@ -140,7 +141,7 @@ def test_linked_caller_cannot_move_the_incident():
 
     incident, linked = run(scenario)
     assert incident.location == "Asok junction, Sukhumvit"
-    assert "Do not read the location back" in linked["instruction"]
+    assert "already reported" in linked["instruction"] and "Do not repeat what they told you." in linked["instruction"]
 
 
 def test_invalid_arguments_are_returned_to_the_agent():

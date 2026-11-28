@@ -7,7 +7,7 @@ After `add-browser-voice-intake` the agent takes an emergency report, but nothin
 ## What Changes
 
 - The intake agent turns a call into an incident and picks the first agency: police (191) or the rescue center (199).
-- A second caller about the same incident is recognised: the agent asks to confirm and adds the report to it.
+- A second caller about the same incident is recognised: the agent adds the report to it without asking the caller.
 - An officer web page for responders' phones. It rings when an incident arrives for the responder's agency.
 - A briefing agent talks the responder through the incident. The responder accepts with an arrival time, declines, or asks for another agency, which the agent then rings.
 - Responses are relayed to callers still on the line.
