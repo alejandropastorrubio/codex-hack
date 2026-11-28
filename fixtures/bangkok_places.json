@@ -1,0 +1,20 @@
+{
+  "_source": "Coordinates from OpenStreetMap Nominatim, checked 2026-11-28. Point landmarks only: road names are deliberately left out, because a long road alias would win over the landmark in a longest-match lookup.",
+  "places": [
+    {"id": "khlong-toei-market", "name_th": "ตลาดคลองเตย", "name_en": "Khlong Toei Market", "lat": 13.7181333, "lon": 100.5607199, "aliases": ["ตลาดคลองเตย", "khlong toei market", "klong toey market"]},
+    {"id": "khlong-toei-intersection", "name_th": "แยกคลองเตย", "name_en": "Khlong Toei Intersection", "lat": 13.7207989, "lon": 100.5576568, "aliases": ["แยกคลองเตย", "khlong toei intersection"]},
+    {"id": "qsncc", "name_th": "ศูนย์การประชุมแห่งชาติสิริกิติ์", "name_en": "Queen Sirikit National Convention Center", "lat": 13.7242403, "lon": 100.5587360, "aliases": ["ศูนย์การประชุมแห่งชาติสิริกิติ์", "ศูนย์สิริกิติ์", "qsncc"]},
+    {"id": "chatuchak-market", "name_th": "ตลาดนัดจตุจักร", "name_en": "Chatuchak Weekend Market", "lat": 13.8002651, "lon": 100.5511228, "aliases": ["ตลาดนัดจตุจักร", "ตลาดจตุจักร", "chatuchak market", "chatuchak weekend market"]},
+    {"id": "mo-chit-bts", "name_th": "สถานีรถไฟฟ้าหมอชิต", "name_en": "Mo Chit BTS Station", "lat": 13.8027222, "lon": 100.5538887, "aliases": ["สถานีรถไฟฟ้าหมอชิต", "บีทีเอสหมอชิต", "mo chit"]},
+    {"id": "bang-sue-grand", "name_th": "สถานีกลางกรุงเทพอภิวัฒน์", "name_en": "Krung Thep Aphiwat Central Terminal", "lat": 13.8039763, "lon": 100.5418646, "aliases": ["สถานีกลางกรุงเทพอภิวัฒน์", "สถานีกลางบางซื่อ", "bang sue grand station"]},
+    {"id": "lumphini-park", "name_th": "สวนลุมพินี", "name_en": "Lumphini Park", "lat": 13.7306004, "lon": 100.5415377, "aliases": ["สวนลุมพินี", "สวนลุม", "lumphini park"]},
+    {"id": "siam-paragon", "name_th": "สยามพารากอน", "name_en": "Siam Paragon", "lat": 13.7467785, "lon": 100.5349540, "aliases": ["สยามพารากอน", "พารากอน", "siam paragon"]},
+    {"id": "victory-monument", "name_th": "อนุสาวรีย์ชัยสมรภูมิ", "name_en": "Victory Monument", "lat": 13.7649310, "lon": 100.5382858, "aliases": ["อนุสาวรีย์ชัยสมรภูมิ", "อนุสาวรีย์ชัย", "victory monument"]},
+    {"id": "asok-intersection", "name_th": "แยกอโศกมนตรี", "name_en": "Asok Intersection", "lat": 13.7363615, "lon": 100.5612130, "aliases": ["แยกอโศกมนตรี", "แยกอโศก", "asok intersection"]},
+    {"id": "ratchaprasong-intersection", "name_th": "แยกราชประสงค์", "name_en": "Ratchaprasong Intersection", "lat": 13.7445215, "lon": 100.5402624, "aliases": ["แยกราชประสงค์", "ราชประสงค์", "ratchaprasong"]},
+    {"id": "pratunam-market", "name_th": "ตลาดประตูน้ำ", "name_en": "Pratunam Market", "lat": 13.7522704, "lon": 100.5405377, "aliases": ["ตลาดประตูน้ำ", "ประตูน้ำ", "pratunam"]},
+    {"id": "hua-lamphong", "name_th": "สถานีรถไฟกรุงเทพ (หัวลำโพง)", "name_en": "Hua Lamphong Station", "lat": 13.7406689, "lon": 100.5170030, "aliases": ["หัวลำโพง", "สถานีรถไฟกรุงเทพ", "hua lamphong"]},
+    {"id": "sanam-luang", "name_th": "สนามหลวง", "name_en": "Sanam Luang", "lat": 13.7551262, "lon": 100.4930555, "aliases": ["สนามหลวง", "sanam luang"]},
+    {"id": "khao-san-road", "name_th": "ถนนข้าวสาร", "name_en": "Khao San Road", "lat": 13.7589052, "lon": 100.4972746, "aliases": ["ถนนข้าวสาร", "ข้าวสาร", "khao san"]}
+  ]
+}

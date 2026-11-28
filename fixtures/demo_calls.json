@@ -1,0 +1,29 @@
+{
+  "_source": "The three demo calls from docs/demo-script.md, as the Twilio intake agent hands them over (one field per question).",
+  "calls": [
+    {
+      "call_id": "demo-1-somchai",
+      "received_at": "2026-11-28T14:02:00+07:00",
+      "caller_name": "สมชาย",
+      "what": "ไฟไหม้ครับ! ห้องแถวไฟไหม้ ควันดำเต็มไปหมดเลยครับ",
+      "location": "ตรงข้ามตลาดคลองเตยครับ ถนนพระรามสี่",
+      "people": "ไม่แน่ใจครับ เห็นคนวิ่งออกมาหลายคน"
+    },
+    {
+      "call_id": "demo-2-malee",
+      "received_at": "2026-11-28T14:03:00+07:00",
+      "caller_name": "มาลี",
+      "what": "ตึกแถวไฟไหม้ค่ะ ควันเยอะมาก",
+      "location": "แยกคลองเตยค่ะ ถนนพระรามสี่",
+      "people": "มีค่ะ! มีคุณยายติดอยู่ชั้นสอง ลงมาไม่ได้ค่ะ"
+    },
+    {
+      "call_id": "demo-3-niran",
+      "received_at": "2026-11-28T14:04:30+07:00",
+      "caller_name": "นิรันดร์",
+      "what": "ได้กลิ่นแก๊สแรงมากครับ ถังแก๊สร้านก๋วยเตี๋ยวรั่ว",
+      "location": "ตลาดนัดจตุจักร ใกล้ประตูหนึ่งครับ",
+      "people": "ไม่มีครับ คนออกมาหมดแล้ว"
+    }
+  ]
+}
