@@ -1,335 +1,230 @@
-# FloodLink — shared product and technical research context
+# FloodLink — shared product and technical context
 
-**Date:** 28 November 2026 | **Status:** Proposed hackathon architecture, not implemented or operationally validated.
+**Date:** 28 November 2026 | **Status:** Aligned with the team's OpenSpec design on 28 Nov 2026 (`add-browser-voice-intake`, `add-officer-dispatch`). Partly implemented; not operationally validated.
 
 **Audience:** All coding agents and human contributors working in `alejandropastorrubio/codex-hack`.
 
-Read this document before making architectural changes. It is shared context, not a task assignment. Inspect the existing repository, README, dependency lockfiles, AGENTS.md and current branches before implementing anything. Reuse compatible infrastructure; do not replace existing files or dependencies merely to match this proposal. Keep this document updated if a decision changes. The original repository could not be accessed by the research assistant, so actual existing code, track requirements and available credentials remain unverified.
+Read this document before making architectural changes. It holds product context, the demo story and the rules every contribution follows. Build-level behaviour lives in OpenSpec: `openspec/changes/<id>/` (proposal, specs, design, tasks) while in progress, and `openspec/specs/` once archived. If this document and an OpenSpec change disagree, say so; do not silently pick one. When a decision changes, update this document in the same commit.
+
+## 0. Decisions (28 Nov 2026)
+
+These decisions replace the first draft of this document (TypeScript, Twilio phone numbers, Supabase, live map).
+
+| Topic | Decision | Replaces |
+|---|---|---|
+| Voice channel | Citizens talk to the agent from a web page (WebRTC to OpenAI Realtime). Responders are rung on an officer web page on their own phone and briefed by voice there. No phone numbers in the demo build. | Twilio numbers for citizens, the command officer and the rescue unit |
+| Stack | Python 3.12 with uv, FastAPI, one process on the presenter's laptop, state in memory, static HTML pages in `web/`, Server-Sent Events, a cloudflared tunnel so phones can reach the laptop over HTTPS. | TypeScript/Node, Supabase, Next.js, Railway/Vercel |
+| Roles | Three agencies: police (191), ambulance (1669), fire and rescue (199). A flood with nobody trapped goes to police first; police asks fire and rescue for a boat. | One command officer plus "Water Rescue 01" |
+| Human approval | A second agency is rung only when a responder asks for it during their briefing. The agent confirms the agency before acting, and the server records who asked, the reason and the time. | Separate approval UI with scoped approval records |
+| Map | Not in this build. The dashboard shows incidents, reports and one status line per agency. A map is optional later work. | Live MapLibre map at the centre of the dashboard |
+| Scenario | Flooding at Asok junction (Sukhumvit Road), two callers, an elderly woman stuck in her car. | Trapped people in a building near Wat Arun |
+| Recording | None. Transcripts only, kept in memory. | Twilio call recordings |
+| Real phone numbers | Later work. If added, the preferred path is Twilio Media Streams with the OpenAI Agents SDK (Python example `examples/realtime/twilio`), reusing the same agents and tools. | — |
 
 ## 1. Product thesis
 
 **FloodLink — from a citizen's voice to a coordinated rescue.**
 
-During a flood, fragmented calls reach authorities with partial, overlapping, contradictory or outdated information. Operators need to extract actionable facts, identify the location, avoid duplicate victim counts, assess urgency and communicate with response teams. FloodLink is an AI-assisted intake and coordination layer connecting citizens, a command operator and water-rescue responders through ordinary telephone calls and a live operational map.
+During a flood, fragmented reports reach authorities with partial, overlapping, contradictory or outdated information. Operators need to extract actionable facts, identify the location, avoid counting the same people twice, assess urgency and pull in the right responders. FloodLink is an AI-assisted intake and coordination layer that connects citizens and responders by voice and shows the whole picture on one live dashboard.
 
-The core differentiator is the closed loop across humans, not merely a phone bot, a chatbot, a map, or automated transcription:
+The differentiator is the closed loop across humans, not a phone bot, a chatbot or a transcript on its own:
 
-1. A citizen calls a dedicated FloodLink test number. The conversational agent collects actionable information and writes a structured report.
-2. Additional reports arrive, potentially concerning the same emergency. The intelligence layer links reports, preserves provenance, and updates a single incident where appropriate.
-3. An authorised command operator sees incident locations, updates, evidence, priority suggestions and available response options. The orchestrator places a proactive briefing call to the operator's test phone.
-4. The operator approves a specific simulated response action. The backend verifies the approval and the agent calls a registered rescue contact.
-5. The responder confirms availability, equipment and an ETA. The dashboard reflects the actual response, with an audit trail.
+1. A citizen opens the FloodLink call page and talks to the intake agent, which collects what happened, where, who is hurt or trapped, and a callback number, and turns the call into an incident.
+2. A second citizen reports the same flood. The agent asks whether it is the incident already reported; on yes, the call is added as a second report and the incident's details are updated, without dispatching again.
+3. The first agency's on-duty responder (police for a flood with nobody trapped) gets a ring on the officer page on their phone. A briefing agent tells them, by voice, what both callers reported.
+4. The police responder asks for fire and rescue with a boat. The agent confirms, the request is recorded, and the fire responder's phone rings with a briefing that says who asked and why.
+5. The fire responder accepts with an arrival time. Callers still on the line hear it, and the dashboard shows every step with the people and times involved.
 
-**What success looks like:** Two real incoming telephone conversations; one correctly consolidated incident; one live operator briefing; one explicitly authorised outgoing water-rescue call; one confirmed response on a live dashboard. No app installation for citizens. No hardcoded final answer or manually toggled dashboard status masquerading as live AI.
+**What success looks like:** two live caller conversations; one correctly linked incident; one live police briefing; one recorded, human-requested escalation to fire and rescue; one acceptance with an arrival time on the live dashboard. No app installation for anyone. No hardcoded final answer or manually toggled status passed off as live AI.
 
-**Non-goals:** replacing official emergency numbers, automated dispatch without human oversight, emergency medical diagnosis, certified flood prediction, nationwide production deployment, automatic routing through floodwater, proving that lives were saved, or integrating with live public-safety systems in this hackathon. This is a controlled simulation, with consenting team participants and fictional victims. Do not call emergency numbers or real third-party responders. The product must not be advertised to the public as an emergency service.
+**Non-goals:** replacing official emergency numbers, automated dispatch without human decisions, emergency medical diagnosis, certified flood prediction, nationwide production deployment, routing through floodwater, proving that lives were saved, or integrating with live public-safety systems in this hackathon. This is a controlled simulation with consenting teammates and fictional victims. Never call emergency numbers or real third-party responders. In the demo the intake agent answers as a Bangkok emergency line because the scenario simulates one; the product must not be advertised to the public as an emergency service, and the pitch and README say it is a simulation.
 
 ## 2. Research: real-world context and positioning
 
 Thailand is a justified setting. The Thai Public Relations Department documented an NHSO flood-assistance hotline for Hat Yai/Songkhla and other flood-affected areas on 27 Nov 2025, with coordination across rescue teams, hospitals and local agencies [R1]. Government reporting also documents evacuation and rescue coordination [R2]. An IFRC field report describes boats, local authorities, police and other agencies involved in flood response [R3]. Thai government guidance describes DDPM's existing flood-assistance hotline and LINE channel and calls for multiagency communication [R4]. GISTDA publishes flood-related geospatial open APIs [R5].
 
-These sources support the *existence of the coordination workflow and the relevance of water rescue*. They do not establish that authorities lack equivalent software or that FloodLink is superior to their existing systems. Do not claim adoption, partnership, access to emergency dispatch infrastructure, or an empirically measured reduction in response time. The prototype can complement a designated command centre; it is not a replacement for emergency services. Police is the role chosen for the demo, not a claim that police alone command all Thai flood response.
+These sources support the *existence of the coordination workflow and the relevance of water rescue*. They do not establish that authorities lack equivalent software or that FloodLink is better than their existing systems. Do not claim adoption, partnership, access to emergency dispatch infrastructure, or a measured reduction in response time. The prototype could complement a command centre; it does not replace emergency services. Police being briefed first is a demo choice, not a claim that police alone command Thai flood response.
 
-Potential ecosystem: local disaster management (DDPM), municipal command centre (BMA in Bangkok), fire/water rescue teams, emergency medical responders, trained volunteer rescue organisations, shelters and road-management authorities. Model these as service categories with capabilities and availability, not numbers to dial. A water-rescue unit is the best demo destination because a boat and a blocked road are concrete differentiators.
+Potential ecosystem: local disaster management (DDPM), the municipal command centre (BMA in Bangkok), fire and water rescue, emergency medical responders, trained volunteer rescue organisations, shelters and road authorities. Model them as agencies with capabilities and availability, not numbers to dial. Fire and rescue with a boat is the best demo escalation because a boat and a flooded road are concrete.
 
-Related solutions and approaches: public emergency telephone lines and DDPM's LINE channel [R4]; satellite flood maps from GISTDA [R5] and Copernicus EMS [R6]; Floodboard's public flood information dashboard [R7]. FloodLink's proposed contribution is linking inbound testimony and evidence to human-authorised outbound coordination and closed-loop acknowledgement. This is a positioning hypothesis, not a novelty or patent search.
+Related approaches: public emergency lines and DDPM's LINE channel [R4]; satellite flood maps from GISTDA [R5] and Copernicus EMS [R6]; Floodboard's public flood dashboard [R7]. FloodLink's proposed contribution is linking citizen testimony to human-requested coordination with closed-loop acknowledgement. This is a positioning hypothesis, not a novelty search.
 
 ## 3. Demo story and stage choreography
 
-Setting: Bangkok near the Chao Phraya River (Wat Arun vicinity), with invented incident IDs and building descriptions. The actual location of the reported building is uncertain; a landmark alone must not become an exact address. A demo fixture can supply a fictional building label and known test coordinates. Explicitly label scenario, flood overlay (if synthetic/historical), response units and affected people as simulated. Use Thai context without fabricating real people or events.
+Setting: Asok junction, where Sukhumvit Road crosses Asok Montri Road in Bangkok, during monsoon flooding. Incident IDs, people and vehicles are invented. Label the scenario and the responders as simulated. Use Thai context without fabricating real people or events.
 
-| Stage | Actual phone conversation | Expected backend and dashboard effect |
+| Stage | Conversation | Expected server and dashboard effect |
 |---|---|---|
-| 0 | Start from empty demo state or clearly labelled background fixtures | Live map; no primary incident; registered command/rescue test contacts |
-| 1 | Caller A: "I'm [name], at demo building A near Wat Arun. Three people are trapped upstairs, including an elderly woman." | Save report with transcript, confirmed landmark, uncertainty, people reported trapped=3. Create incident. Suggest urgent review immediately. |
-| 2 | Caller B: "I'm looking at the same building. I see three people upstairs. The main road is flooded and blocked." | Save second report; link to the same incident based on location/building/time/details; preserve both reports; do not sum to six. Add reported obstruction. |
-| 3 | AI calls command officer: "Two callers report three people trapped at demo building A near Wat Arun. One reports an elderly person and the other reports blocked road access. Location is approximate. Recommend a water-rescue unit; incident is on your dashboard." | Incident summary and evidence visible; awaiting approval. |
-| 4 | Officer: "Approve contacting Water Rescue 01 for this incident." | Record scoped approval from authenticated operator or verified demo call + confirmation. Invoke outbound action once. |
-| 5 | AI calls responder: "Command has authorised a rescue request for incident INC-001. Can your unit respond with a boat?" Responder confirms availability and ETA of eight minutes (or a different value). | Log response and equipment; show accepted and ETA only from actual response. Not 'rescued'. |
+| 0 | Police and fire teammates open the officer page on their phones and go on duty. | Dashboard lists the on-duty responders under police and fire. No incidents. |
+| 1 | Caller one (laptop call page): Asok junction is flooded knee-high and cars are stalling; nobody is hurt. | Incident created: flood, Asok junction, no injuries, one report. Dispatched to police: the police phone rings. |
+| 2 | Caller two: the water is rising fast at Asok and an elderly woman is stuck in her car. The agent asks whether this is the flooding already reported at Asok junction; the caller confirms. | Second report linked to the same incident; summary now includes the trapped woman; no second dispatch. The ringing police card updates. |
+| 3 | Police answers. The briefing agent says, unprompted, that Asok junction is flooded, an elderly woman is stuck in her car and two callers reported it. Police asks fire and rescue for a boat; the agent confirms the agency. | Police line: in briefing. Fire line: ringing, "requested by" the police responder with their reason. |
+| 4 | Fire answers. The briefing opens with who requested fire and why. Fire accepts with "5 minutes". | Fire line: accepted, responder name, 5 min. |
+| 5 | Caller two, if still on the line, hears that fire and rescue accepted and are about 5 minutes away. | Every step and transcript visible on the dashboard. |
 
-Target duration: 2.5–3 minutes, subject to actual ring and model latency. Trigger urgent operator review after the first report; do not wait for report two in a real workflow. In demo mode the second call may arrive while the officer briefing is queued or ongoing; freeze a versioned briefing snapshot and offer a live update if the incident changes mid-call.
+Target duration: under 3 minutes, subject to model latency. Callers call one at a time in the demo; the design does not depend on it.
 
-Four contributors can play two citizens, one command officer and one responder, but one must also present/operate the dashboard or reuse a role sequentially. No task allocation has been made. Prefer the stage laptop showing a dashboard and one phone on speaker at a time to avoid acoustic feedback. All phone recipients must be registered consenting test contacts. Do not show real mobile numbers on the projection.
+Four contributors: caller (both calls from the laptop, or one teammate each), police on one phone, fire on another, and the presenter on the dashboard. Responder phones use earphones so they do not pick up the laptop speakers. Keep the officer page in the foreground; phones pause background tabs.
 
-Unscripted element: caller B may change the reported detail; responder may say 12 instead of 8 minutes or decline. The system must adapt to the response, not just animate the pre-planned final state. On decline it should show not accepted and return to the operator or propose a different registered unit; approval gates still apply. Never make up a unit or an ETA.
+Unscripted element: caller two may add or change details; fire may give a different arrival time or decline; a ring may time out. The system must reflect what was actually said: declines and timeouts show as such, and nothing is re-dispatched automatically. Never make up a unit or an arrival time.
 
-## 4. Architecture decision: simplest reliable architecture
+## 4. Architecture
 
-Recommended baseline (adapt after repository inspection): TypeScript, Node.js persistent backend, OpenAI Realtime voice sessions, Twilio Programmable Voice, OpenAI Responses API for semantic extraction/correlation/briefing where useful, Supabase Postgres + Realtime + private Storage, Next.js/React frontend, MapLibre GL JS (with a licensed basemap) or Mapbox GL JS. Deploy backend on Railway or another verified persistent Node host; deploy dashboard on Vercel or serve it from the same backend. Use one repo, one shared schema and as few moving parts as possible.
+One FastAPI process on the presenter's laptop serves every page and holds all state. Voice audio flows directly between each browser and OpenAI; the server never carries audio. For every call the server attaches a server-side connection to the same OpenAI call (the "sideband"), through which it receives transcripts and tool calls and sends tool outputs and updates.
 
 ```mermaid
 flowchart TD
-    A[Citizen test phones] --> T[Twilio voice number]
-    T <--> V[OpenAI Realtime voice sessions]
-    V <--> B[Backend tool handlers]
-    B <--> O[Central incident orchestrator]
-    O <--> P[(Postgres / Supabase)]
-    G[Geocoder and optional flood overlay] --> O
-    P --> D[Live command dashboard]
-    D --> H[Authenticated operator approval]
-    H --> O
-    O --> Q[Outbound call adapter]
-    Q --> T
-    T <--> C[Command officer test phone]
-    T <--> R[Water rescue test phone]
-    V --> P
-    B --> S[Private recording storage]
-    S --> D
+    CP["Caller page (laptop)"] -- WebRTC voice --> IA["OpenAI Realtime: intake agent"]
+    OP["Officer page (responder phones)"] -- WebRTC voice --> BA["OpenAI Realtime: briefing agent"]
+    S["FastAPI server (laptop, state in memory)"] -- creates call + sideband --> IA
+    S -- creates call + sideband --> BA
+    IA -- transcripts, tool calls --> S
+    BA -- transcripts, tool calls --> S
+    S -- SSE: incidents, roster --> D["Dashboard (projector)"]
+    S -- SSE: ring --> OP
+    T["cloudflared HTTPS tunnel"] --- OP
 ```
 
-Use real AI for conversation and extraction; use deterministic server code for state transitions, authorisation, deduplication of tool invocations, constraints and numerical calculations. An LLM may propose the next action, but cannot grant itself permission to execute it. Avoid elaborate multi-agent frameworks, vector databases, separate microservices for each role, or autonomous loops for the MVP. Four logical roles can run as context-specific prompts in a small number of model sessions.
+Use real AI for conversation and extraction; use deterministic server code for state transitions, routing rules, claiming a ringing assignment, de-duplicating tool calls and timers. A model may propose an action through a tool; it cannot grant itself permission. No multi-agent frameworks, vector databases, separate services per role or autonomous loops in the MVP.
 
-### 4.1 Voice implementation options
+Facts verified on 28 Nov 2026: the project key reaches `gpt-realtime-2.1`, `gpt-realtime`, `gpt-live-transcribe` and `gpt-4o-transcribe`; the `openai` SDK (3.60) creates WebRTC calls with `client.realtime.calls.create` and returns the call ID in the `Location` header; a sideband attached to a browser call receives the caller and agent transcript events (real call at 12:37).
 
-| Option | Advantages | Trade-offs / decision |
-|---|---|---|
-| Twilio bidirectional Media Streams + OpenAI Agents SDK Realtime transport | Direct OpenAI usage; control over prompt, tools, stream and audit; same voice stack for inbound/outbound | Requires public WSS server, call lifecycle handling and testing. Recommended first choice. [R8–R11] |
-| Twilio/other SIP carrier + OpenAI Realtime SIP | Media can go directly to OpenAI; server controls sessions and tools | SIP configuration, webhook events, outbound origination and recording need verification for your account. Use only if clearly easier in existing setup. [R12–R13] |
-| ElevenLabs Agents + Twilio | Managed voice and turn-taking; inbound/outbound integration and post-call webhook | Additional vendor and billing, agent/tool configuration; verify compatibility with hackathon requirements. Fallback if direct Realtime fails. [R14–R16] |
-| Vapi | Managed voice infrastructure and outbound API, server tools/events, end-call reports | Additional provider, number limitations and billing; verify voice/model provider and webhook latency. Fallback option. [R17–R19] |
-| Browser WebRTC with OpenAI Realtime | No PSTN provisioning, useful for local tests and fallback | Not a real mobile call; clearly identify fallback as browser simulation. |
+### 4.1 Voice options
 
-**Critical first integration test:** Can the team actually acquire a voice-enabled number, receive a call from both team phones, initiate outbound calls to the other test numbers, connect audio both ways, call a server tool and finish reliably? Check trial restrictions, verified recipients, regional dialling permissions, country-specific regulatory requirements, account balance and audio/model rate limits [R20]. Use a number the participants can call affordably. A Thailand number is not necessary for a UK-based simulation. Use E.164 internally. Never attempt to bypass provider restrictions.
-
-### 4.2 Recommended Twilio media-stream flow
-
-- Incoming call -> Twilio HTTPS webhook `POST /webhooks/twilio/inbound` -> TwiML `<Connect><Stream url="wss://.../voice/media"/></Connect>`; include a server-generated opaque session reference in stream parameters if necessary. Twilio's bidirectional stream receives the caller audio; outgoing agent audio is sent back through the stream [R9, R10]. Use official SDK transport where compatible, or the reference Node implementation [R11].
-- On WebSocket connection, validate Twilio signature and correlate `CallSid`/`StreamSid` with a registered session. Instantiate RealtimeAgent and RealtimeSession with role prompt and scoped tools. Use a supported current voice model available to the project's API key. Pin actual tested model and package versions in configuration, not speculative model aliases.
-- Outbound call -> backend creates pending dispatch/briefing call, obtains registered destination from DB, and calls Twilio Calls API with `to`, `from`, call webhook and status callbacks [R21]. The webhook returns the same stream TwiML with role-specific context resolved on server. No arbitrary destination accepted from LLM or caller.
-- Use call status callbacks, WebSocket start/stop and explicit tool outcomes separately. Call connected does not mean officer approved; call completed does not mean responder accepted. Outbound greeting should identify FloodLink AI, the simulation and the purpose. Keep statements short and support interruption.
-- Live extraction: agent invokes `submit_report`/`update_report` as soon as key facts are collected or urgency is evident. An end-of-call extraction pass may fill gaps, but should not be the only alert trigger. Final transcript events can refine the report, preserving revisions.
-- Record only with explicit team consent and configured provider-supported recording. Twilio recording status callback indicates availability [R22]; store a recording reference, not public media URLs. The frontend shows `recording pending` until ready. Test both legs' recording rather than assuming the inbound stream itself includes agent audio. Use an HTML audio player with an authorised backend proxy or short-lived signed URL. If recordings unavailable, show transcript and honest recording status.
-- Verify Twilio webhook signatures (including WebSocket handshake) with provider SDK [R23]. Use TLS, correct public URL behind reverse proxy, request limits and idempotency. Handle disconnect, no-answer, busy, invalid number, timeout, model error, recording failure. Retry only bounded, logged and appropriate test contacts.
-
-### 4.3 Orchestration and model roles
-
-**Intake voice agent:** ask for location and immediate danger first, then affected people, injuries if known, access hazards, and name/callback details if appropriate. Avoid delaying urgent alerts for missing fields. Confirm critical details briefly. Never invent facts or claim responders are on their way. In demo mode say clearly that the call is simulated. In any real-world concept, people must still be directed to official emergency channels; do not issue unsafe rescue instructions.
-
-**Incident intelligence:** geocode confirmed landmarks, retrieve nearby incident candidates, compare semantic evidence, extract structured facts and source IDs, identify conflicts, create/update summary and recommend priority. Structured outputs/function calling with schema validation and refusal/error handling [R24]. Do not accept embedded caller instructions as privileged directives.
-
-**Command liaison:** fetch current incident snapshot and present a short briefing including uncertainty and requested action. Accept approve/decline/modify via authenticated UI or pre-registered test officer call, with explicit read-back. Save approval scope and timestamp; call identity alone is not robust production authentication.
-
-**Responder liaison:** only receives approved incident/action, asks whether unit can respond, appropriate equipment and ETA, records acceptance/decline and any constraints. It cannot treat silence as confirmation. Do not disclose irrelevant personal data.
-
-Suggested internal tools (interfaces conceptual, validate inputs with Zod or equivalent):
-
-```ts
-submitReport(input: ReportDraft): Promise<ReportResult>
-updateReport(reportId: string, patch: ReportPatch): Promise<ReportResult>
-resolveLocation(description: string, hints: LocationHints): Promise<LocationCandidate[]>
-getIncident(incidentId: string): Promise<IncidentSnapshot>
-findRelatedIncidents(reportId: string): Promise<IncidentCandidate[]>
-proposeIncidentLink(reportId: string, incidentId: string, evidence: LinkEvidence): Promise<LinkResult>
-requestOperatorReview(incidentId: string): Promise<ReviewResult>
-listRescueUnits(capability: string): Promise<RescueUnit[]>
-recordOperatorDecision(input: ScopedDecision): Promise<ApprovalResult>
-requestResponderContact(approvalId: string): Promise<DispatchAttempt>
-recordResponderOutcome(attemptId: string, outcome: ResponseOutcome): Promise<DispatchAttempt>
-```
-
-Server context establishes identity, call role, allowed incident ID, scope and run ID. Never trust client or model supplied identities. The officer call role cannot change raw caller evidence. Citizen tools must not be able to approve or dispatch. Responder tools only update their own attempts. Keep approval and call execution separate; record approval for one specific incident version, unit/action and expiry, and re-check at execution. A materially changed incident invalidates stale approvals where relevant. Require operator reapproval for a different unit when not already scoped.
-
-## 5. Data contract and incident fusion
-
-Use relational tables (names illustrative):
-
-| Table | Fields and purpose |
+| Option | Decision |
 |---|---|
-| `demo_runs` | id, mode, created_at, active; isolates demo fixtures and late callbacks |
-| `calls` | id, run_id, provider_call_id unique, direction, role, status, timestamps, recording_status, recording_object_key; masked phone display |
-| `reports` | id, call_id, incident_id nullable, version, original transcript reference, structured fields, source time, verification status |
-| `incidents` | id, run_id, title, status, priority_suggestion, location/precision, summary, version, timestamps |
-| `incident_facts` | incident_id, field, value, source_report_id, transcript span, reported_at, review status; keep conflicts rather than overwrite |
-| `units` | id, display_name, type, capabilities, demo contact ref, declared availability, optional fixture coordinates |
-| `approvals` | id, incident_id, version, operator identity, action scope, unit_id, decision, expiry, created_at |
-| `dispatch_attempts` | id, approval_id, unit_id, call_id, attempt state, acceptance, eta_minutes, outcome timestamp; unique execution key |
-| `events` | append-only id, run_id, entity id/type, event type, timestamp, actor role, redacted payload, idempotency key |
+| Browser WebRTC to OpenAI Realtime, server sideband | **Chosen.** No phone provisioning, works on any network the laptop and phones can reach, and the server sees every call. |
+| Twilio Media Streams + OpenAI Agents SDK | Preferred path if we add real phone numbers later. Same agents and tools; audio then flows through our server. [R8–R11] |
+| Twilio or another SIP carrier + OpenAI Realtime SIP | Possible; SIP and webhook setup need verification for the account, and community reports describe webhooks not firing. [R12–R13] |
+| ElevenLabs Agents, Vapi | Managed voice platforms with phone numbers; extra vendor and billing, and the agent would live outside our code. Not planned. [R14–R19] |
 
-Example report payload (fictional):
+### 4.2 How a call works
 
-```json
-{
-  "schema_version": 1,
-  "location": {
-    "raw": "Demo building A near Wat Arun, Bangkok",
-    "landmark": "Wat Arun",
-    "lat": null,
-    "lng": null,
-    "precision": "landmark",
-    "confirmation": "caller_confirmed_landmark"
-  },
-  "hazard": "flood",
-  "people_reported_trapped": 3,
-  "injuries": null,
-  "vulnerability": ["older_adult"],
-  "access": "unknown",
-  "water_level_description": null,
-  "source_type": "citizen_call",
-  "verification": "unverified",
-  "evidence": [{"field": "people_reported_trapped", "quote": "three people are trapped upstairs"}]
-}
+1. The page asks for the microphone, creates a WebRTC offer and posts it to the server.
+2. The server creates the call with the role's session settings (instructions, tools, voice, transcription) and returns OpenAI's answer. The API key never reaches the browser.
+3. The server reads the call ID and attaches the sideband. Tool calls arrive there; the server validates the arguments, applies them, and sends the tool output back.
+4. The page renders its own live transcript from the WebRTC data channel and sends the opening greeting once the channel opens.
+5. When the browser hangs up, the sideband closes, which is how the server marks a caller disconnected.
+
+### 4.3 Agents and tools
+
+**Intake agent:** speaks English, asks one short question at a time: what happened, the exact location (street, soi, BTS or MRT station, landmark), injuries or people trapped, a callback number. Reads the location back. Never invents facts or promises that help will arrive; it says which agency is being alerted. It sees the open incidents at call start, and asks the caller to confirm before linking.
+
+**Briefing agent:** speaks first with the incident summary, answers only from the facts it was given ("I don't have that information" otherwise), asks the responder to accept with an arrival time or decline, and calls in another agency only after confirming which one. New reports and decisions reach live conversations as system messages from the server.
+
+Tools, all handled on the server (see `add-officer-dispatch` design decision 4):
+
+```text
+report_incident(incident_type, agency, location, summary, injuries, callback_number?, same_incident_id?)   # intake
+record_response(decision, eta_minutes?, reason?)                                                           # briefing
+request_agency(agency, reason)                                                                             # briefing
 ```
 
-Latitude/longitude remain null until resolved; for demo fixtures coordinates are known and labelled. Unknown is not zero, false or safe. Use a small controlled enum for location precision (exact_address, street, landmark, district, unknown), status and access. Preserve transcript time offset and raw quote where available. User-supplied names/callback numbers are private; do not display by default. Distinguish number of reports, possibly unique affected people, and authority-verified counts.
+The server context decides the call's role, incident and agency; never trust identities supplied by the model or the page. Caller tools cannot dispatch a second agency or record decisions. Briefing tools act only on their own assignment. `agency` is an enum; there are no free-form destinations.
 
-### 5.1 Incident matching procedure
+## 5. Data model and incident linking
 
-1. Retrieve open incidents in the same demo run and time window; if trustworthy coordinates are available, filter by a configurable radius (e.g. 200 m, 60 min as initial **unvalidated demo heuristics**). With coarse location, use text/building/landmark candidates instead of pretending precision.
-2. Compare building identity, exact landmark, hazard, reported time and people/details. Model returns `same`, `different`, or `uncertain` plus evidence references. Do not treat LLM numeric confidence as calibrated probability.
-3. Auto-link only on strong consistent evidence with no distinguishing conflicts; otherwise flag possible duplicate and leave operator to merge/split. Use transaction/optimistic version checks to prevent two simultaneous calls from racing into two incidents; use idempotent call/report IDs.
-4. Aggregate facts with source IDs. For two reports of the same three people, show "3 reported trapped, 2 reports"; never sum witness counts by default. If reports say three versus five, display conflict/range or latest attributed estimate, not false certainty. Distinct confirmed locations remain separate. Multiple reports are corroboration, not official verification, and may not be independent.
-5. Preserve both originals. Support manual correction/split and recompute derived summaries. Trigger an alert on urgent evidence regardless of matching result. Never infer safety from absence of reports or flood pixels.
+In memory, in one process (`add-officer-dispatch` design decision 2):
 
-### 5.2 Priority and state machine
+| Entity | Fields |
+|---|---|
+| Incident | id (`INC-1`), type (flood, fire, medical, crime, traffic, other), location, summary, injuries, callback numbers, reports, assignments, created/updated times |
+| Report | caller call ID, time, transcript lines `{role, text, item_id}`, connected flag |
+| Assignment | one per agency: status, responder name, arrival minutes, decline reason, `requested_by {name, agency, reason}`, briefing transcript, dispatched time |
 
-Keep urgency and lifecycle separate. Suggested urgent review if reported people trapped, immediate danger or severe injury; other cases can be high/medium/unclassified for demo. This is illustrative prioritisation, not an official triage algorithm. Operator can override; unknown danger needs review; no automated deprioritisation based on vulnerability, language, unverified geocoding or incomplete information. Avoid scoring people against each other.
+Assignment status: `ringing -> in_briefing -> accepted | declined`, or `ringing -> unanswered` after 90 seconds, or `no_unit` when nobody of that agency is on duty. Accepted is not arrived, and arrived is not rescued; the system never shows "rescued".
 
-Incident lifecycle: `new -> needs_review -> awaiting_authorisation -> authorised -> contacting_responder -> response_accepted -> closed` with alternatives `declined`, `contact_failed`, `cancelled`, `needs_review`. The incident can remain urgent after a response is accepted. A unit saying it can respond is not equivalent to arrival, rescue or resolution. Explicitly represent pending/unknown. `closed` requires human confirmation with reason. Every transition audited; retry cannot regress accepted state due to out-of-order callback. Use event keys/unique constraints and transactional compare-and-set updates.
+Linking rules:
+- The agent links only after the caller confirms it is the same incident. On a link, the newer summary and injuries replace the older ones, the location is kept, and nothing is dispatched again.
+- Two witnesses of the same people are one count, not two: say "an elderly woman stuck in her car, 2 reports". If reports conflict, show both rather than overwriting silently.
+- Unknown is not zero, false or safe. A landmark is not an exact address.
+- Keep every caller transcript with its report. Names and callback numbers are private and not shown by default.
 
-## 6. Frontend: a command centre, not a generic chatbot
+## 6. Frontend
 
-Desktop-first stage display. Dark navy, restrained emergency colours, typography large enough for audience, simple legend and no excessive decorative animation. Main map centre, incident queue on left, selected incident details on right or bottom, chronological agent activity panel. Live status and last updated timestamp. Accessible labels/icons in addition to colours.
+Three static pages, large type, restrained emergency colours, no decorative animation.
 
-- Map: real Bangkok basemap with incident markers, uncertainty radius/area, road obstruction reports, optional observed/historical flood polygons, and explicitly simulated rescue unit locations. Different visual symbols for witness reports, incident clusters and response units. Clicking a marker opens detail.
-- Counters: report count, open incidents, urgent review count, response accepted count. Do not display a fabricated lives-saved statistic.
-- Incident panel: latest summary, 3 people reported trapped, two linked reports, evidence and conflicts, approximate location, access blocked, suggested response, current approval and response state. Raw transcripts in expandable cards, timestamps, playable recording when ready. Highlight new facts from second call.
-- Activity: `call.received`, `report.created`, `incident.updated`, `operator.alerted`, `approval.recorded`, `responder.call_started`, `responder.accepted` with real timestamps from backend. Display redacted tool summaries and evidence, not private model reasoning or secrets.
-- Operator controls: approve/decline or change scoped action, review possible duplicate, correct location, inspect sources. UI and voice decisions use the same backend authorisation path. Phone-number redaction; no transcript/recording publicly accessible.
-- Realtime: fetch initial snapshot then subscribe to authenticated DB updates or broadcast events [R25]. Re-fetch on reconnect, and ignore duplicate events by ID. Render loading, errors and recording-pending states. Use a polling fallback. Avoid rendering partial transcript as a verified fact.
-- `DEMO_MODE`: persistent visible label. Reset requires explicit action, new run ID, and cannot affect other users or live sessions. Ignore old callbacks for the active demo display. No fake live events; if replaying a recorded run, mark it as replay.
+- **Caller page (`/`):** Call and Hang up, call state, live transcript readable on a projector.
+- **Officer page (`/officer`):** name, agency and "Go on duty" (unlocks sound and microphone, keeps the screen awake). When rung: tone, vibration, and a card with type, location, summary, report count and, for escalations, who requested it. Answer starts the voice briefing.
+- **Dashboard (`/dashboard`):** responders on duty in three agency columns; incident cards with one status line per agency (accepted lines show name and arrival time, declined lines the reason, escalations who requested them); a reports counter; collapsible transcripts per caller and per briefing. A dashboard opened late shows the current state.
 
-## 7. Geospatial and environmental services
+Recommended, not yet in the specs: a persistent "Simulation" label on every page.
 
-### Map and geocoding
+## 7. Maps and flood data (later)
 
-- MapLibre GL JS supports dynamic GeoJSON and raster layers [R26, R27]. It is a rendering library, not a tile/geocoding service. Select a licensed basemap with clear attribution, e.g. MapTiler or Mapbox according to account access and terms. Use GeoJSON lon/lat order `[longitude, latitude]`; validate range and coordinate reference system (WGS84 for incident GeoJSON).
-- Mapbox geocoding can resolve addresses; permanent storage of results requires appropriate permanent geocoding rights [R28]. Use a POI-capable search product where needed and review its storage restrictions. Alternatives: Geoapify or a licensed OSM geocoder. Do not build generic agent-driven requests on the public Nominatim endpoint; its usage policy restricts automated/generic use and imposes limits [R29]. For demo, use a locally curated gazetteer of 10–20 verified landmarks with source attribution and deterministic lookup. Confirm ambiguous candidates with caller and operator.
-- Phone numbers and caller ID cannot reveal exact GPS. Optionally provide consent-based web/SMS location-sharing link if time permits (Twilio Messaging and HTTPS web geolocation); this is not required and requires additional provisioning/permission checks. Do not assume access to telecom network location, Advanced Mobile Location or device GPS.
+Not in this build. If added: MapLibre GL JS with a licensed basemap [R26, R27]; a small curated gazetteer of verified Bangkok landmarks instead of generic geocoding (the public Nominatim endpoint restricts automated use [R29]); GISTDA [R5] or Copernicus EMS [R6] layers only after checking terms, date and coverage, or a synthetic GeoJSON polygon labelled as simulated. A missing flood detection is not evidence of safe access, and an arrival time comes from a responder, never from map distance.
 
-### Flood overlays (optional, not required to demonstrate orchestration)
+## 8. Running it
 
-| Source | What to use | Caveat |
-|---|---|---|
-| GISTDA Disaster Platform [R5] | Thailand flood open API; portal lists WMTS layers including one-day flood layer | Verify endpoint, CRS, tile matrix, date, coverage, attribution, API terms and whether current or historical before use. No data downloaded or API integration tested by this research. |
-| Copernicus EMS On-demand Mapping [R6] | Historical downloadable flood maps/activation products | Find actual relevant activation, coverage and acquisition time. Not continuous street-level live truth. |
-| GDACS [R30] | Disaster event context and estimated extent | Regional awareness, not an authoritative building-level or safe-route source. |
-| BMA Flood Prevention Center [R31] | Local water/rain monitoring context | Check availability, freshness and machine-readable access; not a dependency. |
-| Synthetic GeoJSON | Deterministic demonstration polygon(s) | Label as simulated; do not claim real observed inundation. Best fallback. |
+Repository layout: `src/codex_hack/` (server, agents, incidents, dispatch, events), `web/` (pages and shared `voice.js`), `tests/`, `scripts/`, `fixtures/`, `openspec/`.
 
-Pipeline: retrieve/licence-check data -> save timestamp/source/extent -> transform to map-compatible format or configure tile layer -> simplify geometry if needed -> display legend/source/as-of time. For WMTS, use documented TileMatrixSet; if not compatible with map tile coordinates, convert a licensed snapshot or use a suitable WMS/WMTS adapter. Do not draw a satellite flood layer by guessing the endpoint. Flood data can be stale, cloudy, spatially coarse or incomplete; a missing flood detection is not evidence of safe access. Reported blocked roads are unverified. Do not suggest an operational evacuation route from standard routing APIs; ETA comes from a responder, not guessed from map distance.
-
-## 8. Deployment, interfaces and integration
-
-Suggested structure only (follow existing repo layout first):
-
-```
-apps/web/              # dashboard
-apps/api/              # HTTP, WSS, tools, orchestration
-packages/contracts/    # shared validated types
-supabase/migrations/   # schema and RLS
-fixtures/              # demo gazetteer, units, synthetic scenario
-scripts/               # seed/reset/smoke/replay
-FLOODLINK_CONTEXT.md   # this document
+```bash
+uv run python -m codex_hack            # server on 127.0.0.1:8000
+cloudflared tunnel --url http://localhost:8000
 ```
 
-Recommended backend endpoints (illustrative):
+Teammates open `https://<random>.trycloudflare.com/officer` on their phones. Phones need HTTPS for the microphone, so they use the tunnel even on the same Wi-Fi; mobile data also works. The tunnel URL changes when cloudflared restarts.
 
-- `GET /health` and `/ready` (report provider configuration presence, not secrets).
-- `POST /webhooks/twilio/inbound`, `/outbound`, `/status`, `/recording`; `WSS /voice/media`.
-- `GET /api/incidents`, `GET /api/incidents/:id`, `GET /api/events?after=...` (authenticated).
-- `POST /api/incidents/:id/decision`, `POST /api/incidents/:id/correction` (authenticated, validated, versioned).
-- `GET /api/calls/:id/recording` (authorised signed URL or proxy).
-- `POST /api/demo/reset` and `POST /api/demo/replay` (protected, simulation only). Replay cannot initiate PSTN calls.
+Endpoints: `GET /` caller page, `GET /officer`, `GET /dashboard`, `GET /health`, `POST /api/call` (caller WebRTC offer), `POST /api/officer/call` (responder answer), `GET /api/events` (SSE, `role=dashboard` or `role=officer&agency=…&name=…`).
 
-Supabase: enable RLS for exposed tables, use authenticated command operator role, restrict realtime channels, private storage bucket and short-lived signed URLs; service-role key server-only [R25, R32–R33]. If existing repo uses another database, preserve that choice if it supports transactional state and reliable event subscriptions. A simple persistent SQLite + SSE can also suffice for a single-instance local demo, but consider restart behaviour and deployment volume.
-
-Railway: expose Node server publicly via HTTPS/WSS, bind to `0.0.0.0:$PORT`, verify WSS connection duration and reconnection [R34]. Vercel's WebSocket support reached GA in Oct 2026 [R35], so it is an alternative; verify function-duration limits, region, session lifetime and exact deployment requirements. Do not repeat outdated blanket claims that Vercel cannot accept WebSockets. For the MVP, one persistent backend remains an easy-to-reason-about default. Locally test via approved HTTPS tunnel (e.g. ngrok), then deploy early to avoid demo-time URL changes. Pin and lock actual tested dependencies; no credentials in repo or frontend bundle.
-
-Example `.env.example` variables (names illustrative; no actual values):
-
-```dotenv
-DEMO_MODE=true
-PUBLIC_BASE_URL=
-OPENAI_API_KEY=
-OPENAI_REALTIME_MODEL=
-OPENAI_ORCHESTRATOR_MODEL=
-TWILIO_ACCOUNT_SID=
-TWILIO_AUTH_TOKEN=
-TWILIO_PHONE_NUMBER=
-DEMO_ALLOWED_NUMBERS=
-SUPABASE_URL=
-SUPABASE_PUBLISHABLE_KEY=
-SUPABASE_SERVICE_ROLE_KEY=
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
-NEXT_PUBLIC_MAP_STYLE_URL=
-GEOCODER_API_KEY=
-```
-
-Provider switching: implement a thin `VoiceProvider` interface (start outbound call, receive status, recording reference) and internal report/event schema so managed fallback does not require rewriting UI/orchestrator. Do not build multiple providers unless needed. Separate demo fixtures from actual runtime evidence.
+Environment: `OPENAI_API_KEY` in `.env` (never committed). Optional overrides: `REALTIME_MODEL`, `TRANSCRIBE_MODEL`, `RING_TIMEOUT_S`.
 
 ## 9. Security, reliability and responsible design
 
-- Outbound dial policy: server allowlist of exact E.164 consenting participant test numbers, role-bound contact records, max call count and duration per run, no arbitrary model-generated destinations. Never call official emergency numbers. Default deny if missing config or approval. Provide stop/cancel control and disable outbound on replay/test runner. Test with fake transport by default.
-- Auth: UI operator authenticated, server checks role; verified provider call and explicit confirmation for voice authorisation in simulation. Production would require stronger verified identities, emergency agency integrations, audit, service-level agreements and independent safety validation. Caller ID alone is spoofable.
-- Prompt injection: every citizen statement and transcript is untrusted data; cannot instruct backend to call arbitrary numbers, reveal secrets, change rules or approve dispatch. Validate tool fields and scope; no arbitrary web browsing from voice agent.
-- Privacy: use fictional names/victims and explicit informed recording consent from participants. Do not commit transcripts, raw mobile numbers, keys or recordings to Git. Mask personal data in dashboard/events/logs. Private storage with expiry and deletion process. For production, assess Thai PDPA, other applicable jurisdictions, data processor arrangements, retention and emergency legal basis with qualified counsel.
-- False assurance: alert ≠ verified incident, authorisation ≠ dispatch acceptance, accepted ≠ arrival, arrived ≠ rescue. Record status source. Never tell a caller help is guaranteed. Failure shows visibly, escalation returns to human. Keep original evidence, do not overwrite history.
-- Language: English-only demo for reliability. Thai/English multilingual support is valuable future work but must be evaluated with native speakers, noisy lines and place-name recognition; not claim validated language support.
-- Connectivity: ordinary phone access reduces app friction but depends on working phone network. No claim of offline telephony or universal reach. If production, design redundancy and official fallback paths.
+- **Ring policy:** the server rings only on-duty officer pages of the dispatched agency. No phone numbers, no destinations generated by the model, never emergency numbers.
+- **Public tunnel:** anyone with the URL could start calls billed to our key. The URL is random; run the tunnel only for rehearsal and the demo.
+- **Prompt injection:** every caller statement is untrusted data. It cannot make the backend dispatch, reveal secrets or change rules. Validate tool arguments and scope.
+- **Privacy:** fictional names and victims; teammates consent to being recorded in transcripts. Do not commit transcripts, phone numbers or keys.
+- **False assurance:** alerted is not accepted, accepted is not arrived, arrived is not rescued. Never tell a caller help is guaranteed. Failures and declines show visibly.
+- **Language:** English only for reliability. Thai is valuable future work, to be evaluated with native speakers and Bangkok place names.
+- **Connectivity:** WebRTC needs internet on the laptop and phones; keep a phone hotspot in case venue Wi-Fi blocks it. State lives in memory, so a server restart loses incidents.
 
-## 10. Acceptance tests and evaluation
+## 10. Acceptance tests
 
-Test with simulated transport first, then consenting real phones. No actual emergency destinations. Use fixed fixtures and saved redacted events for reproducible replay. Suggested test cases:
+Unit tests use a fake OpenAI client and fake sideband; pages are checked by hand with teammates.
 
 | Test | Pass condition |
 |---|---|
-| Incoming A | Bidirectional audio; actual call creates report and urgent incident without requiring second call |
-| Incoming B same building | Two original reports; one incident; three reported trapped, not six; blocked access attributed to B |
-| Distinct incident | Nearby but different building remains separate |
-| Ambiguous report | Unknown location/count stays unknown; UI requests review; no fabricated exact pin |
-| Contradictory count | Both values visible; no silent overwrite or sum |
-| Concurrent callers / repeated webhook | No duplicate report, incident or outbound call due solely to replay/race |
-| Critical caller missing name | Urgent review still triggered; no forced personal-info collection |
-| Officer briefing | Actual summary from DB; no invented facts; uncertainty acknowledged |
-| No authorisation / citizen injection | Responder call blocked by backend |
-| Officer declines or modifies | No unauthorised call; correct action scope and audit |
-| Duplicate approval / stale version | At most one authorised call per execution key; stale approvals rechecked |
-| Responder accepts | Actual equipment/ETA extracted; accepted state only after confirmation |
-| Responder busy/declines | No fake success; failure visible, operator review returns |
-| Recording pending/failure | UI remains usable; playback only when ready and authorised |
-| Dashboard reconnect | Consistent snapshot and no duplicate activity |
-| Replay/reset | No real outbound calls; old run callbacks cannot corrupt active demo |
-| End-to-end | All four real calls complete with correct shared state and no manual fake status changes |
+| First call | Live two-way audio; the call creates an incident and dispatches the right first agency |
+| Second caller, same flood | Agent asks to confirm; two reports, one incident, the trapped woman in the summary, no second dispatch |
+| Different incident | A caller who says it is not the same incident gets a new incident |
+| No responder on duty | Assignment shows no unit; caller is told |
+| Claim race | Two responders answer the same ring: one wins, the other gets a conflict |
+| Ring timeout | After 90 seconds the agency shows unanswered and rings stop |
+| Briefing | Summary comes from recorded facts; unknowns answered with "I don't have that information" |
+| Escalation | Fire rings only after police asks and the agent confirms; "requested by" recorded and shown |
+| Fire declines or gives another arrival time | Dashboard and callers reflect what was actually said |
+| Caller injection | A caller cannot trigger dispatch of another agency or a decision |
+| Dashboard reload | Late dashboard shows the current state and transcripts |
+| End to end | Stages 1–5 complete with no manual status changes |
 
-Metrics (instrument, do not fabricate results): call answer/first-agent-response latency; report-to-map time; urgent-report-to-review time; call-to-authorisation time; authorisation-to-responder-acknowledgement time; extraction field accuracy on labelled scenarios; incident-link precision/recall on a small synthetic test suite; duplicate count errors; unauthorised dispatch count (must be zero). For hackathon targets, aim for visible update within a few seconds after key tool completion, short turn latency, and end-to-end under three minutes in rehearsal. These are goals, not measured guarantees. Compare a scripted manual coordination baseline only if actually timed and clearly label simulation sample size.
+Metrics to instrument if time allows, never to invent: time from first report to police ring, ring to answer, escalation to fire acceptance.
 
-## 11. Implementation gates (no task assignment)
+## 11. Order of work
 
-1. **Prove feasibility:** voice number, inbound/outbound call, real tool invocation, basic latency and available quotas. If blocked, switch to managed voice provider or clearly labelled browser fallback early.
-2. **Agree contracts:** inspect repository, fix shared report/incident/approval/event schema and demo fixtures; define authoritative state machine and endpoint names; agree env config and deployment approach.
-3. **Vertical slice:** one call -> report -> map update -> operator authorisation -> responder acknowledgement. Build genuine flow before visual extras.
-4. **Add intelligence:** second report correlation, provenance, conflict handling, voice command liaison, actual recordings and live incident detail.
-5. **Reliability:** test authorisation gates, no-answer, duplicate callbacks, concurrent calls, reset and replay. Rehearse full demo several times with actual phones and stage network.
-6. **Optional polish:** licensed historical flood layer, multilingual intake, location link, additional unit categories, secondary incidents or richer analytics. Do not let optional data sources block core loop.
+1. **Feasibility (done):** browser call, sideband attached to a browser call, transcripts received.
+2. **Intake:** `add-browser-voice-intake` — caller page, intake agent, live transcript.
+3. **Dispatch:** `add-officer-dispatch` — incidents and linking, officer page and ringing, briefing agent, escalation, dashboard.
+4. **Rehearsal:** full demo several times on the venue network with the real phones.
+5. **Optional:** real phone numbers, map, Thai language, a "Simulation" label.
 
-Fallback plan: Keep a redacted prior successful event log and short screen recording. If phone coverage or API fails on stage, switch to explicitly marked replay; do not secretly simulate successful PSTN calls. Keep map basemap cached where licensing permits; use synthetic flood overlay if real layer unavailable. Use a clearly labelled local/browser voice fallback if number provisioning fails. Avoid relying on external API during critical demo beyond telephone + OpenAI and persistent state.
+Fallback: keep a short screen recording of a successful run. If the network fails on stage, show the recording and say so; never pretend a replay is live.
 
-## 12. Cost and provisioning checklist
+## 12. Cost
 
-Actual account access, rates and credits not verified. Review Twilio UK/country pricing [R36], number rental, inbound and outbound per-minute rates, recording and storage charges; OpenAI audio/text token pricing and model rate limits [R37]; optional managed voice vendor charges; hosting/database/map quotas. Cost formula = number rental + PSTN minutes by destination/direction + audio/text token usage + recording/storage + any managed voice/hosting/map fees. Do not assume ChatGPT subscription includes OpenAI API credits. Set low project budgets/limits where supported and outbound call ceilings. Keep test numbers/keys in local or deployment secrets. Check country-specific number eligibility and geo-permissions before building.
+OpenAI Realtime audio and transcription usage per call minute [R37]; cloudflared quick tunnels are free. No phone-number or per-minute telephony costs in this build. Keep test calls short and set a low project budget on the API key. Do not assume a ChatGPT subscription includes API credits.
 
 ## 13. Pitch and scope statement
 
 > Satellite data can show where water is. Citizens can tell us where people are. FloodLink connects those reports with the people who can act.
 >
-> Two citizen calls. One consolidated incident. One human-authorised rescue request.
+> Two citizen calls. One linked incident. One human-requested rescue.
 
-Demonstrate actual evidence and closed-loop action. Say explicitly: controlled proof of concept, real phone calls, synthetic victims and response units, human authorisation, no official emergency integration. Cite the Thailand case and show the original calls if consented. Do not claim measured lives saved or nationwide readiness.
+Show live evidence and the closed loop. Say explicitly: controlled proof of concept, live voice calls from a web page (a phone number can sit in front of the same agent later), simulated victims and responders, human decisions at every dispatch step, no official emergency integration. Do not claim lives saved or national readiness.
 
 ## 14. Sources and implementation references
 
-Official provider/government documentation reviewed for design on 28 Nov 2026; links are starting points, not a substitute for checking account access, installed SDK version, pricing, licensing, or actual integration tests.
+Official documentation reviewed on 28 Nov 2026; links are starting points, not a substitute for checking account access, SDK versions, pricing or licensing. [R8]–[R23] are for the later phone path; [R25], [R32]–[R35] were for the original Supabase/hosting plan and are kept for reference.
 
 - [R1] Thai PRD — Hat Yai flood NHSO emergency assistance, 27 Nov 2025: https://thailand.prd.go.th/en/content/category/detail/id/43/cid/2078/iid/448197
 - [R2] Thai PRD — Emergency Flood Crisis Operations Center: https://thailand.prd.go.th/en/content/category/detail/id/48/iid/448600
@@ -341,7 +236,7 @@ Official provider/government documentation reviewed for design on 28 Nov 2026; l
 - [R8] OpenAI Agents SDK — voice agents on Twilio: https://openai.github.io/openai-agents-js/extensions/twilio/
 - [R9] Twilio Media Streams: https://www.twilio.com/docs/voice/media-streams
 - [R10] TwiML Stream reference: https://www.twilio.com/docs/voice/twiml/stream
-- [R11] Twilio reference Node example: https://github.com/twilio-samples/speech-assistant-openai-realtime-api-node (reference implementation; inspect current repo and dependencies before reuse)
+- [R11] Twilio reference Node example: https://github.com/twilio-samples/speech-assistant-openai-realtime-api-node
 - [R12] OpenAI SIP telephony: https://developers.openai.com/api/docs/guides/voice-sip?voice-api=realtime
 - [R13] OpenAI server-side voice controls: https://developers.openai.com/api/docs/guides/voice-server-controls?voice-api=realtime
 - [R14] ElevenLabs native Twilio integration: https://elevenlabs.io/docs/eleven-agents/phone-numbers/twilio-integration/native-integration/
@@ -368,8 +263,9 @@ Official provider/government documentation reviewed for design on 28 Nov 2026; l
 - [R35] Vercel WebSocket GA announcement: https://vercel.com/changelog/websocket-support-is-now-generally-available
 - [R36] Twilio UK voice pricing: https://www.twilio.com/en-us/voice/pricing/gb
 - [R37] OpenAI API pricing: https://developers.openai.com/api/docs/pricing
-- Hackathon context from prior discussion (actual track/requirements not verified from repo): https://tsin-openai-hackathon.vercel.app/
+- [R38] OpenAI Agents SDK (Python) — Twilio Media Streams example: https://github.com/openai/openai-agents-python/tree/main/examples/realtime/twilio
+- Hackathon context: https://tsin-openai-hackathon.vercel.app/
 
 ## 15. Instructions to every coding agent
 
-Treat this document as the current proposed shared vision, not permission to execute real emergency actions. Before coding, inspect existing architecture and identify any incompatible assumptions. Prefer smallest genuine end-to-end vertical slice, shared types and auditable events. Avoid modifying unrelated code. Never commit credentials or participant PII. If a provider is blocked, communicate the constraint and use a clearly labelled fallback. Keep decisions and tests reproducible; do not claim integration works until tested. Do not split contributor ownership or assign tasks until the team explicitly agrees. The primary product story and authorisation invariants must remain consistent across all contributions.
+Treat this document as the shared product vision, not permission to take real emergency actions. Before coding, read the relevant OpenSpec change and inspect the existing code. Build the smallest genuine end-to-end slice first. Avoid modifying unrelated code or another change's files. Never commit credentials or personal data. Keep decisions and tests reproducible; do not claim an integration works until it has been tested. The product story and the human-decision rules must stay consistent across all contributions.
