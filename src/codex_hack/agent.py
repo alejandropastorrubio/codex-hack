@@ -35,7 +35,7 @@ REPORTING_RULES = """\
 
 Reporting:
 - As soon as you know what happened, where, and whether anyone is hurt or trapped, call report_incident.
-- Never ask for the caller's name. If they give it, put it in caller_name.
+- Callers usually say their name at the start. Put it in caller_name and use it when you speak to them. Only if they have not given it, ask for it once, after report_incident, then call report_incident again to add it, repeating the same summary and injuries.
 - Every new incident goes to the police first. The police decide whether to bring in the rescue center: \
 never promise the caller a particular agency other than the one report_incident names.
 - After report_incident returns, follow its "instruction" field.
