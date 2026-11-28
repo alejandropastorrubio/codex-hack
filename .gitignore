@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Local, never in git: working data and audio
+_local/
+*.wav
