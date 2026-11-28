@@ -26,6 +26,9 @@ class FakeCalls:
         self.requests: list[dict] = []
         self.counter = 0
 
+    async def hangup(self, call_id: str) -> None:
+        self.hung_up = [*getattr(self, "hung_up", []), call_id]
+
     async def create(self, *, sdp: str, session: dict) -> FakeAnswer:
         self.requests.append({"sdp": sdp, "session": session})
         if self.fail:

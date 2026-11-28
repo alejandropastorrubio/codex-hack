@@ -42,6 +42,11 @@ class Dispatcher:
         self.store.update_assignment(incident_id, agency, status="ringing", responder=None)
         self._start_timer(incident_id, agency)
 
+    def reset(self) -> None:
+        """Cancel every ring timer (a new demo run)."""
+        for key in list(self._timers):
+            self._cancel(*key)
+
     def _start_timer(self, incident_id: str, agency: str) -> None:
         self._cancel(incident_id, agency)
         self._timers[(incident_id, agency)] = asyncio.get_running_loop().create_task(

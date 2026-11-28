@@ -14,7 +14,15 @@ class Subscriber:
     agency: str | None = None
     name: str | None = None
     queue: asyncio.Queue = field(default_factory=asyncio.Queue)
-    ringing: set[str] = field(default_factory=set)
+    # Incident id -> what its ringing card showed last time, so a ring is re-sent only when that changes.
+    ringing: dict[str, tuple] = field(default_factory=dict)
+
+
+def ring_card(incident: Incident, agency: str | None) -> tuple:
+    """What a ringing officer page shows. Transcript lines are not on the card, so they do not re-ring."""
+    assignment = incident.assignment(agency) if agency else None
+    requested_by = tuple(sorted(assignment.requested_by.items())) if assignment and assignment.requested_by else None
+    return (incident.type, incident.location, incident.summary, incident.injuries, len(incident.reports), requested_by)
 
 
 class Broadcaster:
@@ -46,7 +54,7 @@ class Broadcaster:
             for incident in incidents:
                 assignment = incident.assignment(agency)
                 if assignment and assignment.status == "ringing":
-                    sub.ringing.add(incident.id)
+                    sub.ringing[incident.id] = ring_card(incident, agency)
                     sub.queue.put_nowait({"type": "ring", "incident": to_json(incident)})
         else:
             sub.queue.put_nowait({
@@ -75,16 +83,29 @@ class Broadcaster:
                 continue
             assignment = incident.assignment(sub.agency)
             if assignment and assignment.status == "ringing":
-                sub.ringing.add(incident.id)
-                sub.queue.put_nowait({"type": "ring", "incident": data})
+                card = ring_card(incident, sub.agency)
+                if sub.ringing.get(incident.id) != card:
+                    sub.ringing[incident.id] = card
+                    sub.queue.put_nowait({"type": "ring", "incident": data})
             elif incident.id in sub.ringing:
-                sub.ringing.discard(incident.id)
+                del sub.ringing[incident.id]
                 sub.queue.put_nowait({
                     "type": "ring_stop",
                     "incident_id": incident.id,
                     "reason": "unanswered" if assignment.status == "unanswered" else "taken",
                     "taken_by": assignment.responder,
                 })
+
+    def publish_reset(self) -> None:
+        """After the store is cleared: dashboards get an empty snapshot, ringing phones stop."""
+        snapshot = {"type": "snapshot", "incidents": [], "responders": self.responders()}
+        for sub in self.subscribers:
+            if sub.role != "officer":
+                sub.queue.put_nowait(snapshot)
+                continue
+            for incident_id in list(sub.ringing):
+                sub.queue.put_nowait({"type": "ring_stop", "incident_id": incident_id, "reason": "reset", "taken_by": None})
+            sub.ringing.clear()
 
     def _publish_duty(self) -> None:
         message = {"type": "duty", "responders": self.responders()}

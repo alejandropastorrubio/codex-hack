@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>naga · 30 symbols</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=IBM+Plex+Sans+Thai:wght@500;700&display=swap">
+<style>
+  :root { --ink: #121820; --paper: #ebe9e4; --card: #f6f5f2; --line: #dedbd5; --muted: #5f6672; --thai: #121820; }
+  body.dark { --ink: #eef2f7; --paper: #0a0c10; --card: #11161e; --line: #232b37; --muted: #7d8899; --thai: #eef2f7; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 "Atkinson Hyperlegible Next", system-ui, sans-serif; -webkit-font-smoothing: antialiased; transition: background .2s; }
+  main { max-width: 1320px; margin: 0 auto; padding: 48px 28px 80px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 28px; }
+  h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .top p { margin: 6px 0 0; color: var(--muted); max-width: 64ch; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .seg button { border: 0; background: none; font: inherit; font-size: 13.5px; padding: 6px 14px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px 14px; display: flex; flex-direction: column; gap: 14px; position: relative; }
+  .card.fav { box-shadow: 0 0 0 2px #4f86f7; border-color: transparent; }
+  .stage { min-height: 150px; display: grid; place-items: center; }
+  .lock { display: flex; align-items: flex-end; gap: 18px; }
+  .lock.under { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .lock .svg { height: 72px; }
+  .lock .svg svg { height: 100%; width: auto; display: block; }
+  .th { font-family: "IBM Plex Sans Thai", sans-serif; font-weight: 700; color: var(--thai); line-height: 1; }
+  .lock.beside .th { font-size: 34px; padding-bottom: 20px; }
+  .lock.under .th { font-size: 26px; padding-left: 2px; }
+  .lock.none .th { display: none; }
+  .small { display: flex; align-items: center; gap: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .small .svg { height: 22px; } .small .svg svg { height: 100%; width: auto; display: block; }
+  .small .th { font-size: 12px; font-weight: 500; }
+  .meta { display: flex; align-items: baseline; gap: 10px; }
+  .meta .n { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  .meta b { font-weight: 700; }
+  .meta small { color: var(--muted); display: block; font-size: 13px; }
+  .star { position: absolute; top: 12px; right: 12px; border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--muted); line-height: 1; }
+  .card.fav .star { color: #4f86f7; }
+  .pending { color: var(--muted); font-size: 14px; }
+  .pending::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4f86f7; margin-right: 8px; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: .2; } }
+  @media (max-width: 520px) { main { padding: 28px 16px 56px; } .grid { grid-template-columns: 1fr; } .lock .svg { height: 52px; } .lock.beside .th { font-size: 24px; padding-bottom: 14px; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>naga · 30 symbols for the full stop</h1>
+      <p>Version 02 (compact) with the full stop of version 05 replaced by a symbol. Each card is a real SVG file in <code>dots/</code>. Star the ones you like; stars are saved in this browser.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" id="bg"><button data-v="light">Paper</button><button data-v="dark">Dark</button></div>
+      <div class="seg" id="th"><button data-v="beside">นาค beside</button><button data-v="under">นาค under</button><button data-v="none">No Thai</button></div>
+      <div class="seg" id="flt"><button data-v="all">All</button><button data-v="fav">Starred</button></div>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const ITEMS = [
+  ['01','blue-dot','Blue dot','The reference: a water-blue full stop'],
+  ['02','wave-dot','Wave dot','A circle holding water'],
+  ['03','water-level','Water level','A ring half filled with water'],
+  ['04','drop','Drop','A single drop of water'],
+  ['05','ripples','Ripples','A drop landing on water'],
+  ['06','thai-flag-circle','Thai flag circle','The flag’s stripes in a circle'],
+  ['07','thai-flag-square','Thai flag square','A square stop in flag stripes'],
+  ['08','thai-flag-wave','Thai flag wave','The flag drawn as water'],
+  ['09','tricolour-waves','Tricolour waves','Red, blue, red waves'],
+  ['10','waterfall','Waterfall','Three streams into a pool'],
+  ['11','tiered-cascade','Tiered cascade','Erawan-style stepped falls'],
+  ['12','falling-drops','Falling drops','An ellipsis turned into rain'],
+  ['13','naga-coil','Naga coil','The serpent coiled, watching'],
+  ['14','naga-head','Naga head','A guardian’s head, abstracted'],
+  ['15','naga-s','Naga rising','The serpent standing guard'],
+  ['16','guardian-ring','Guardian ring','A protective circle'],
+  ['17','naga-scales','Naga scales','Scales that are also waves'],
+  ['18','lotus','Lotus','The flower that grows on water'],
+  ['19','lotus-bud','Lotus bud','A bud above the water line'],
+  ['20','krathong','Krathong','The Loy Krathong float'],
+  ['21','longtail-boat','Long-tail boat','Rescue by boat'],
+  ['22','elephant','Elephant','Thailand’s national animal'],
+  ['23','chofa-curl','Chofa curl','The upswept tip of a Thai roof'],
+  ['24','thai-roof','Thai roof','Shelter from the flood'],
+  ['25','sun-water','Sun on water','A sun over the river'],
+  ['26','map-pin','Map pin','Where the flood is'],
+  ['27','voice-signal','Voice','A call going out'],
+  ['28','thai-no-nu','น in a circle','The first letter of นาค'],
+  ['29','thai-kho','ค','The last letter of นาค, coiled'],
+  ['30','ratchaphruek','Ratchaphruek','The national flower, falling like rain'],
+];
+const S = { bg: 'light', th: 'beside', flt: 'all', fav: [] };
+try { Object.assign(S, JSON.parse(localStorage.getItem('naga-dots') || '{}')); } catch {}
+const save = () => { try { localStorage.setItem('naga-dots', JSON.stringify(S)); } catch {} };
+const cache = {};
+async function load(n, slug) {
+  if (cache[n]) return cache[n];
+  try {
+    const r = await fetch(`dots/${n}-${slug}.svg?t=${Date.now()}`);
+    if (!r.ok) return null;
+    const t = await r.text();
+    if (!t.includes('<svg')) return null;
+    return (cache[n] = t.replace(/<\?xml[^>]*>/, '').replace(/<title[^>]*>.*?<\/title>/s, ''));
+  } catch { return null; }
+}
+// Ink letters turn light on dark; shapes cut out in paper colour take the dark card colour.
+const tint = (svg) => S.bg === 'dark'
+  ? svg.replace(/#121820/gi, '#eef2f7').replace(/#f6f5f2/gi, '#11161e')
+  : svg;
+async function render() {
+  document.body.classList.toggle('dark', S.bg === 'dark');
+  for (const k of ['bg', 'th', 'flt']) document.querySelectorAll(`#${k} button`).forEach(b => b.setAttribute('aria-pressed', S[k] === b.dataset.v));
+  const grid = document.getElementById('grid');
+  const cards = await Promise.all(ITEMS.map(async ([n, slug, name, note]) => {
+    const svg = await load(n, slug);
+    const fav = S.fav.includes(n);
+    if (S.flt === 'fav' && !fav) return '';
+    const body = svg
+      ? `<div class="stage"><div class="lock ${S.th}"><div class="svg">${tint(svg)}</div><span class="th" lang="th">นาค</span></div></div>
+         <div class="small"><div class="svg">${tint(svg)}</div><span class="th" lang="th">นาค</span></div>`
+      : `<div class="stage"><span class="pending">Agent still drawing…</span></div>`;
+    return `<div class="card ${fav ? 'fav' : ''}" data-n="${n}">
+      <button class="star" title="Star" aria-pressed="${fav}">${fav ? '★' : '☆'}</button>
+      <div class="meta"><span class="n">${n}</span><span><b>${name}</b><small>${note}</small></span></div>${body}</div>`;
+  }));
+  grid.innerHTML = cards.join('');
+}
+document.addEventListener('click', (e) => {
+  const seg = e.target.closest('.seg button');
+  if (seg) { S[seg.parentElement.id] = seg.dataset.v; save(); render(); return; }
+  const star = e.target.closest('.star');
+  if (star) { const n = star.closest('.card').dataset.n; S.fav = S.fav.includes(n) ? S.fav.filter(x => x !== n) : [...S.fav, n]; save(); render(); }
+});
+render();
+// pick up new drawings while the agents work
+setInterval(() => { if (ITEMS.some(([n]) => !cache[n])) render(); }, 8000);
+</script>
+</body>
+</html>

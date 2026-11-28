@@ -10,7 +10,7 @@ context: |
   Several agents (Codex, Claude Code) work in this repo at once. Keep each change narrow and touching as few files as possible.
   Secrets live only in .env (never committed). Use .env.example for new keys.
   Recorded inputs for replay and tests go in fixtures/. Large media (mp4) goes through Git LFS.
-  Product: FloodLink (citizen voice reports from a web page -> one linked incident -> police briefed on an officer page -> rescue center rung at the officer's request). Read docs/floodlink-context.md first; its safety rules and non-goals apply to every change.
+  Product: naga, formerly FloodLink (citizen voice reports from a web page -> one linked incident -> police briefed on an officer page -> rescue center rung at the officer's request). Read docs/floodlink-context.md first; its safety rules and non-goals apply to every change.
   Write all artifacts in English.
 
 rules:

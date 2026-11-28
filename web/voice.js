@@ -138,6 +138,8 @@ export function startCall({ endpoint, audioEl = null, onEvent = () => {}, onStat
       if (finished) return;
       if (!response.ok) throw new Error(`call setup returned ${response.status}`);
       opening = response.headers.get("X-Opening-Instructions");
+      // The server percent-encodes non-ASCII (Thai) text, because headers are Latin-1 only.
+      if (opening) { try { opening = decodeURIComponent(opening); } catch { /* plain text with a stray % */ } }
       const sdp = await response.text();
       if (finished) return;
       await peer.setRemoteDescription({ type: "answer", sdp });

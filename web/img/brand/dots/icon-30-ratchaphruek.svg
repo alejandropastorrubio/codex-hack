@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">naga</title>
+  <rect width="512" height="512" rx="115.2" fill="#121820"/>
+  <g transform="translate(104.803 152.813) scale(1.95930)">
+    <g fill="#f6f5f2" transform="translate(-10.8855 101.3300) scale(0.1908397 -0.1908397)"><path d="M78 0V496H204V422H222Q239 464 277.0 487.0Q315 510 366 510Q414 510 453.5 489.5Q493 469 516.5 425.5Q540 382 540 314V0H414V282Q414 335 388.5 365.5Q363 396 315 396Q260 396 232.0 358.5Q204 321 204 258V0Z"/></g>
+    <g transform="translate(-323.662 0)">
+    <g id="ratchaphruek">
+  <rect x="459.5" y="4" width="5" height="7" fill="#4f86f7"/>
+  <circle cx="462" cy="22" r="12" fill="#4f86f7"/>
+  <circle cx="462" cy="46" r="10" fill="#4f86f7"/>
+  <circle cx="462" cy="66" r="8" fill="#4f86f7"/>
+  <circle cx="462" cy="82.5" r="6.5" fill="#4f86f7"/>
+  <circle cx="462" cy="96.0" r="5" fill="#4f86f7"/>
+  </g>
+    </g>
+  </g>
+</svg>

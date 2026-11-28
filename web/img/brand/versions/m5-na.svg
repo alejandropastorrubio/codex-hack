@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">naga</title>
+  <metadata>Lettering based on Space Mono Bold. Font source: https://github.com/google/fonts/tree/main/ofl/spacemono. Typeface licensed under the SIL Open Font License 1.1.</metadata>
+  <rect width="512" height="512" rx="115.2" fill="#121820"/>
+  <g fill="#f6f5f2" transform="translate(5.0196 355.5890) scale(0.401569 -0.401569)">
+    <path transform="translate(0 0)" d="M78 0V496H204V422H222Q239 464 277.0 487.0Q315 510 366 510Q414 510 453.5 489.5Q493 469 516.5 425.5Q540 382 540 314V0H414V282Q414 335 388.5 365.5Q363 396 315 396Q260 396 232.0 358.5Q204 321 204 258V0Z"/>
+    <path transform="translate(592 0)" d="M259 -14Q200 -14 150.0 16.0Q100 46 70.0 103.0Q40 160 40 240V256Q40 335 69.0 392.0Q98 449 146.5 479.5Q195 510 253 510Q306 510 338.5 492.0Q371 474 390 436H408V496H534V150Q534 120 561 120H580V0H494Q460 0 438.5 20.5Q417 41 417 72H399Q380 26 343.5 6.0Q307 -14 259 -14ZM287 106Q342 106 375.0 142.5Q408 179 408 242V254Q408 317 375.0 353.5Q342 390 287 390Q232 390 199.0 353.5Q166 317 166 254V242Q166 179 199.0 142.5Q232 106 287 106Z"/>
+  </g>
+</svg>

@@ -55,7 +55,7 @@ After the report is recorded, the agent SHALL tell the caller which agency is ha
 - **THEN** the agent tells the caller that help is already being arranged and that their details were passed on, without repeating what they said
 
 #### Scenario: Linked report while a unit is on the way
-- **WHEN** the rescue center accepted the Asok junction flood with 5 minutes two minutes ago, and a second caller confirms they are calling about it
+- **WHEN** the rescue center accepted the Asok junction flood with 5 minutes two minutes ago, and a second caller reports the same flood at Asok junction
 - **THEN** no agency is rung, and the agent tells the caller the incident is already reported and the rescue center responder is on the way, arriving in about 3 minutes
 
 #### Scenario: No responder on duty

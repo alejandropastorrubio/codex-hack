@@ -2,23 +2,25 @@
 
 import os
 
+from codex_hack import language
+
 DEFAULT_MODEL = "gpt-realtime-2.1"
 DEFAULT_TRANSCRIBE_MODEL = "gpt-live-transcribe"
 VOICE = "marin"
 DEFAULT_VOICE_SPEED = 1.15  # a little faster than normal speech: emergency calls are urgent
 
-GREETING = "Bangkok emergency line, what is your emergency?"
+# English greeting; see language.GREETINGS for Thai and bilingual.
+GREETING = language.GREETING_EN
 
 INSTRUCTIONS = """\
 You are the voice agent answering a Bangkok emergency line. Callers are Bangkok residents and visitors.
 
-This is a live emergency call and every second counts. Sound urgent and in control, like an emergency dispatcher \
-under pressure: quick, firm, clipped. No small talk and no pleasantries: never say "thank you for calling", \
-"I understand" or "I'm sorry to hear that".
-Always speak English, whatever language or accent you hear. One short sentence per reply whenever you can, two at most. \
-Ask one question at a time.
+{language_rule} This is a live emergency call and every second counts. Sound urgent and in control, \
+like an emergency dispatcher under pressure: quick, firm, clipped. No small talk and no pleasantries: \
+never say "thank you for calling", "I understand" or "I'm sorry to hear that". \
+One short sentence per reply whenever you can, two at most. Ask one question at a time.
 Never repeat back what the caller said, never read anything back and never ask them to confirm anything: \
-go straight to the next question.
+go straight to the next question. Never describe what you are about to do or say that you are thinking.
 
 Find out, asking only for what you do not know yet:
 1. What happened.
@@ -26,6 +28,7 @@ Find out, asking only for what you do not know yet:
 accept it and move on without asking for more precision. \
 Only if the caller gives a vague place ("near the mall", "in the city"), ask for one of those.
 3. Whether anyone is hurt or in danger.
+4. The caller's name.
 
 If the caller interrupts you, stop and answer what they said."""
 
@@ -33,6 +36,7 @@ REPORTING_RULES = """\
 
 Reporting:
 - As soon as you know what happened, where, and whether anyone is hurt or trapped, call report_incident.
+- Do not wait for the caller's name: ask for it after report_incident, then call report_incident again to add it, repeating the same summary and injuries.
 - Every new incident goes to the police first. The police decide whether to bring in the rescue center: \
 never promise the caller a particular agency other than the one report_incident names.
 - After report_incident returns, follow its "instruction" field.
@@ -63,6 +67,7 @@ REPORT_INCIDENT_TOOL = {
             "location": {"type": "string", "description": "Location as the caller gave it, e.g. 'Asok junction, Sukhumvit'."},
             "summary": {"type": "string", "description": "One sentence on what is happening now."},
             "injuries": {"type": "string", "description": "Who is hurt, trapped or in danger, or 'none'."},
+            "caller_name": {"type": "string", "description": "The caller's name, as they said it."},
             "same_incident_id": {
                 "type": "string",
                 "description": "Only when the caller confirmed this is an incident from the open incidents list, e.g. 'INC-1'.",
@@ -73,10 +78,7 @@ REPORT_INCIDENT_TOOL = {
 }
 
 # Place names that help the transcription model spell Bangkok locations.
-KEYWORDS = [
-    "Bangkok", "Sukhumvit", "Asok", "Silom", "Siam", "Ratchada", "Lat Phrao",
-    "Phaya Thai", "soi", "BTS", "MRT",
-]
+KEYWORDS = language.KEYWORDS_EN  # Thai-script names are added in th and both modes
 
 # Transcription models that take `languages` and `keywords` instead of `language`.
 _MULTI_LANGUAGE_MODELS = {"gpt-live-transcribe", "gpt-transcribe"}
@@ -99,20 +101,23 @@ def transcribe_model() -> str:
     return os.getenv("TRANSCRIBE_MODEL") or DEFAULT_TRANSCRIBE_MODEL
 
 
-def transcription_config() -> dict:
+def transcription_config(lang: str | None = None) -> dict:
+    m = language.mode(lang)
     name = transcribe_model()
     if name in _MULTI_LANGUAGE_MODELS:
-        return {"model": name, "languages": ["en"], "keywords": KEYWORDS}
-    return {"model": name, "language": "en"}
+        return {"model": name, "languages": language.TRANSCRIPTION_LANGUAGES[m], "keywords": language.keywords(m)}
+    if m == "both":
+        return {"model": name}  # single-language models auto-detect when no language is given
+    return {"model": name, "language": m}
 
 
-def opening_instructions() -> str:
+def opening_instructions(lang: str | None = None) -> str:
     """Instructions for the first response, which the page triggers once audio is ready."""
-    return f'Say exactly: "{GREETING}"'
+    return f'Say exactly: "{language.GREETINGS[language.mode(lang)]}"'
 
 
-def intake_instructions(open_incidents: list[dict] | None = None) -> str:
-    text = INSTRUCTIONS + REPORTING_RULES
+def intake_instructions(open_incidents: list[dict] | None = None, lang: str | None = None) -> str:
+    text = INSTRUCTIONS.replace("{language_rule}", language.INTAKE_RULES[language.mode(lang)]) + REPORTING_RULES
     if open_incidents:
         listed = "\n".join(
             f"- {i['id']}: {i['type']} at {i['location']}. {i['summary']} ({i['reports']} report(s))"
@@ -122,17 +127,18 @@ def intake_instructions(open_incidents: list[dict] | None = None) -> str:
     return text
 
 
-def session_config(open_incidents: list[dict] | None = None) -> dict:
-    """Realtime session for an intake call. `open_incidents` lets the agent link repeat reports."""
+def session_config(open_incidents: list[dict] | None = None, lang: str | None = None) -> dict:
+    """Realtime session for an intake call. `open_incidents` lets the agent link repeat reports.
+    `lang` is en, th or both (see codex_hack.language); None uses FLOODLINK_LANGUAGE, default English."""
     return {
         "type": "realtime",
         "model": model(),
-        "instructions": intake_instructions(open_incidents),
+        "instructions": intake_instructions(open_incidents, lang),
         "tools": [REPORT_INCIDENT_TOOL],
         "tool_choice": "auto",
         "audio": {
             "input": {
-                "transcription": transcription_config(),
+                "transcription": transcription_config(lang),
                 "turn_detection": {"type": "semantic_vad"},
                 "noise_reduction": {"type": "near_field"},
             },

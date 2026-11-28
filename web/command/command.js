@@ -18,6 +18,8 @@ const AGENCY = {police: "Police 191", rescue: "Rescue center 199"};
 const AGENCY_SHORT = {police: "Police", rescue: "Rescue center"};
 // Replay speed for testers: ?speed=4 runs the two-minute replay in 30 s. Live mode ignores it.
 const SPEED = Math.min(20, Math.max(0.25, Number(params.get("speed")) || 1));
+// Live is the default: the page waits for real calls from the naga server. The simulated demo runs only on request (?mode=replay).
+const MODE = params.get("mode") === "replay" || params.get("feed") === "replay" ? "replay" : "live";
 const STYLES = {
   light: "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   night: "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
@@ -224,7 +226,8 @@ function classify(c) {
   r.kind = r.trapped ? (r.selfTrapped && /\bwe\b/i.test(said) ? "People trapped" : "Person trapped") : r.injured ? "Injured" : r.shouting ? "People in danger" : flood ? "Flood report" : "Report";
 
   // In priority order; only the first MAX_CHIPS are shown.
-  const chips = [{label: r.kind, cls: `kind-${r.severity}`}];
+  // A plain flood report reads blue (information); trapped or hurt keep the severity colour.
+  const chips = [{label: r.kind, cls: r.kind === "Flood report" && r.severity !== "critical" ? "kind-flood" : `kind-${r.severity}`}];
   let whoShown = false;
   if (r.trapped && r.inCar) { chips.push({label: r.selfTrapped ? "Caller in a car" : `${r.who || "Someone"} in a car`, cls: "warn"}); whoShown = !r.selfTrapped && Boolean(r.who); }
   else if (r.trapped && r.inside) { chips.push({label: r.selfTrapped ? "Calling from inside" : `${r.who || "Someone"} inside a building`, cls: "warn"}); whoShown = !r.selfTrapped && Boolean(r.who); }
@@ -300,10 +303,12 @@ function startReplay(scenario) {
 }
 
 function connectLive() {
-  if (location.protocol === "file:" || params.get("feed") === "replay") return;
+  if (MODE !== "live") return;
+  if (location.protocol === "file:") { setFeed("offline"); render(); return; }
   let source;
-  try { source = new EventSource(params.get("events") || "/api/events?role=dashboard"); } catch { return; }
+  try { source = new EventSource(params.get("events") || "/api/events?role=dashboard"); } catch { setFeed("offline"); render(); return; }
   let opened = false;
+  source.onopen = () => { if (state.feed !== "live") { setFeed("live"); render(); } };
   source.onmessage = (event) => {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
@@ -331,7 +336,13 @@ function connectLive() {
     if (msg.type === "duty") state.onDuty = msg.responders || [];
     render();
   };
-  source.onerror = () => { if (!opened) source.close(); else setFeed("live-lost"); };
+  source.onerror = () => {
+    // Once connected, EventSource reconnects by itself. Before that (no server, or a static server answering 404), retry every few seconds.
+    if (opened || source.readyState === EventSource.CONNECTING && state.feed === "live") { setFeed("live-lost"); return; }
+    source.close();
+    if (state.feed !== "offline") { setFeed("offline"); render(); }
+    setTimeout(connectLive, 4000);
+  };
 }
 
 function geocode(text) {
@@ -398,10 +409,11 @@ function maskNumbers(text) {
     return `${d.slice(0, 3)} ••• ${d.slice(-4)}`;
   });
 }
+const FEED_LABEL = {live: "Live", "live-lost": "Reconnecting…", connecting: "Connecting…", offline: "Server offline"};
 function setFeed(feed) {
   state.feed = feed;
-  $("feed-status").dataset.feed = feed === "live" ? "live" : feed === "live-lost" ? "lost" : "replay";
-  $("feed-label").textContent = feed === "live" ? "Live" : feed === "live-lost" ? "Reconnecting…" : SPEED !== 1 ? `Replay ×${SPEED}` : "Replay";
+  $("feed-status").dataset.feed = feed === "live-lost" ? "lost" : feed;
+  $("feed-label").textContent = FEED_LABEL[feed] || (SPEED !== 1 ? `Replay ×${SPEED}` : "Replay");
 }
 
 /* ---------------- derived ---------------- */
@@ -476,11 +488,8 @@ function renderCalls() {
     if (now() - (state.fresh.get(c.id) || 0) < 900) li.classList.add("is-new");
     const elapsed = Math.max(0, (now() - c.time) / 1000);
     const playing = playingId === c.id && !player.paused;
-    // While the caller speaks, show their latest words; once the call ends, their most telling line (the longest), not "Yes."
-    // Quote a line that says something: short answers ("Yes.") fall back to the caller's most informative line so far.
-    const callerLines = lines.filter((l) => l.role === "caller");
-    const longest = callerLines.reduce((m, l) => (l.text.length > (m?.length || 0) ? l.text : m), null);
-    const quote = live && lastCaller && lastCaller.text.split(/\s+/).length >= 4 ? lastCaller.text : longest;
+    // The card shows the agent's summary of the call (report_incident), not the transcript; the transcript opens on tap.
+    const summary = callSummary(c, lines);
     li.innerHTML = `
       <div class="call-top">
         <span class="ref-badge">${esc(c.ref)}</span>
@@ -488,10 +497,11 @@ function renderCalls() {
         ${live ? `<span class="live-badge" data-live-since="${c.time}">${fmtDur(elapsed)}</span>` : `<span class="call-when" data-ago="${c.time}">${ago(c.time)}</span>`}
       </div>
       <div class="chips">${chipHTML(c, k)}</div>
-      ${quote ? `<p class="quote">${esc(quote)}</p>` : ""}
+      ${summary ? `<p class="summary">${esc(summary)}</p>` : `<p class="summary pending">${live ? "Listening. The agent summarises the call when it files the report." : "No summary for this call."}</p>`}
       <div class="call-foot">
         <span class="call-place">${linked > 1 ? `<b>Same incident</b> · ${linked} calls` : esc((c.place?.label || "Location not given").replace(/^House on /, ""))}</span>
-        ${clipReady(c) ? `<button type="button" class="mini-play" aria-pressed="${playing}" aria-label="${playing ? "Pause" : "Play"} call from ${esc(c.caller.name)}"><svg><use href="#i-${playing ? "pause" : "play"}"/></svg>${fmtDur(c.duration)}</button>` : ""}
+        <span class="call-actions"><button type="button" class="transcript-btn" aria-expanded="${c.id === state.expandedId}">${c.id === state.expandedId ? "Hide transcript" : "Transcript"}</button>
+        ${clipReady(c) ? `<button type="button" class="mini-play" aria-pressed="${playing}" aria-label="${playing ? "Pause" : "Play"} call from ${esc(c.caller.name)}"><svg><use href="#i-${playing ? "pause" : "play"}"/></svg>${fmtDur(c.duration)}</button>` : ""}</span>
       </div>
       ${c.id === state.expandedId ? detailHTML(c) : ""}`;
     return li;
@@ -504,6 +514,14 @@ function renderCalls() {
   for (const c of calls) if (clipReady(c)) prefetchClip(c);
   drawWave();
   syncAudioUI();
+}
+
+// The agent's one-line summary for this caller. Live: the server's per-report summary from report_incident.
+// Replay: shown from the moment the agent files the report in the scripted call (the alert or the link), as on the server.
+function callSummary(c, lines) {
+  if (c.source !== "sim") return c.summary || null;
+  const filed = lines.some((l) => l.role === "agent" && /being alerted|already on the way|already being arranged|details were (?:added|passed)/i.test(l.text));
+  return filed || !isLive(c) ? c.summary : null;
 }
 
 function detailHTML(c) {
@@ -618,9 +636,11 @@ function responseSteps(id, f) {
     done.push({state: "done", b: "Police alerted", s: police.status === "ringing" ? "Phone ringing" : "", t: at(police, "ringing") || first(police)});
     if (police.status === "unanswered") done.push({state: "bad", b: "Police did not answer", s: "Not re-dispatched automatically", t: at(police, "unanswered")});
     else if (police.status === "declined") done.push({state: "bad", b: "Police declined", s: police.reason || "No reason given", t: at(police, "declined")});
-    else if (["in_briefing", "accepted"].includes(police.status)) done.push({state: "done", b: "Officer briefed", s: police.name || "", t: at(police, "in_briefing") || at(police, "accepted")});
+    else if (["in_briefing", "accepted", "handed_over"].includes(police.status)) done.push({state: "done", b: "Officer briefed", s: police.name || "", t: at(police, "in_briefing") || at(police, "accepted") || at(police, "handed_over")});
     else pending.push({state: "todo", b: "Officer briefed", s: ""});
     if (police.status === "accepted") done.push({state: "done", b: "Police on the way", s: [police.name, eta(police)].filter(Boolean).join(" · "), t: at(police, "accepted")});
+    // The officer passed the incident to the rescue center instead of attending (status handed_over on main).
+    if (police.status === "handed_over") done.push({state: "done", b: "Handed over to the Rescue center", s: police.name || "", t: at(police, "handed_over")});
   }
   // A second agency, rung only because a responder asked for it.
   if (escalation) {
@@ -630,7 +650,11 @@ function responseSteps(id, f) {
     if (escalation.status === "declined") done.push({state: "bad", b: `${name} declined`, s: escalation.reason || "No reason given", t: at(escalation, "declined")});
     else if (escalation.status === "unanswered") done.push({state: "bad", b: `${name} did not answer`, s: "Not re-dispatched automatically", t: at(escalation, "unanswered")});
     else if (escalation.status === "no_unit") done.push({state: "bad", b: `Nobody on duty at the ${name.toLowerCase()}`, s: "Nobody was rung", t: at(escalation, "no_unit")});
-    else if (escalation.status === "accepted") done.push({state: "done", b: `${name} on the way`, s: [escalation.name, eta(escalation)].filter(Boolean).join(" · "), t: at(escalation, "accepted"), key: true});
+    else if (escalation.status === "accepted") {
+      const acceptedAt = at(escalation, "accepted");
+      const due = acceptedAt && escalation.eta != null ? acceptedAt + (escalation.eta * 60_000) / (state.feed === "replay" ? SPEED : 1) : null;
+      done.push({state: "done", b: `${name} on the way`, s: [escalation.name, eta(escalation)].filter(Boolean).join(" · "), t: acceptedAt, key: true, due});
+    }
     else pending.push({state: "now", b: escalation.status === "in_briefing" ? `${name} being briefed` : `${name} answering`, s: escalation.status === "in_briefing" ? escalation.name || "" : "Phone ringing"});
   } else if (police && !["no_unit", "unanswered", "declined"].includes(police.status)) {
     pending.push({state: "todo", b: "Rescue center", s: "Rung only if the officer asks for it", optional: true});
@@ -709,12 +733,32 @@ function renderSituation() {
 }
 let publicOpen = false;
 
+// Time left on the responder's own estimate. At zero it says so, and never claims the unit arrived.
+function countdown(due) {
+  const left = due - now();
+  if (left <= 0) return "Estimate reached · arrival not confirmed";
+  return `${Math.floor(left / 60000)}:${String(Math.floor((left % 60000) / 1000)).padStart(2, "0")} left on their estimate`;
+}
+
 function stepHTML(s) {
   return `<div class="step ${s.state}${s.key ? " key" : ""}"><span class="step-dot" aria-hidden="true">${s.state === "done" ? '<svg><use href="#i-check"/></svg>' : ""}</span>
-    <div class="step-text"><b>${esc(s.b)}</b>${s.s ? `<span>${esc(s.s)}</span>` : ""}</div>${s.t ? `<time>${hm(s.t)}</time>` : "<span></span>"}</div>`;
+    <div class="step-text"><b>${esc(s.b)}</b>${s.s ? `<span>${esc(s.s)}</span>` : ""}${s.due ? `<span class="countdown" data-due="${s.due}">${countdown(s.due)}</span>` : ""}</div>${s.t ? `<time>${hm(s.t)}</time>` : "<span></span>"}</div>`;
+}
+
+function offlineHTML() {
+  const connecting = state.feed === "connecting";
+  return `<div class="sit-head"><p class="sit-meta"><span class="sev">${connecting ? "Connecting" : "Offline"}</span></p>
+    <p class="sit-title">${connecting ? "Connecting to the naga server" : "Waiting for the naga server"}</p>
+    <p class="sit-where">Live calls appear here once the server is running.</p></div>
+    <section class="sit-section"><h3>To go live</h3><div class="keypoints">
+      <div class="kp"><b>Start the server</b><span>uv run python -m codex_hack</span></div>
+      <div class="kp"><b>Open this page from it</b><span>http://localhost:8000/web/command/</span></div>
+    </div></section>
+    <p class="idle-line">This page retries on its own. To show the full app without calls, choose <b>Simulated data</b> at the top.</p>`;
 }
 
 function idleHTML() {
+  if (MODE === "live" && (state.feed === "offline" || state.feed === "connecting")) return offlineHTML();
   const calls = cityCalls();
   const top = squares(calls)[0];
   const duty = Array.isArray(state.onDuty) ? state.onDuty : null;
@@ -996,6 +1040,7 @@ function renderMap() {
   map.getSource("counts")?.setData(countsGeoJSON());
   renderPins();
   placeOverlays();
+  if (typeof fleet !== "undefined") fleet.sync();
 }
 
 function renderPins() {
@@ -1037,6 +1082,8 @@ function flyToFocus(incident) {
   const key = `${incident}:${calls.length}`;
   if (state.flownTo.has(key)) return;
   state.flownTo.add(key);
+  // While a rescue unit drives in, the camera stays on its route so the audience can watch it arrive.
+  if (typeof fleet !== "undefined" && fleet.isDispatching(incident)) return fleet.reframe();
   const lngs = calls.map((c) => c.place.lng), lats = calls.map((c) => c.place.lat);
   const pad = 0.004;
   frame([[Math.min(...lngs) - pad, Math.min(...lats) - pad], [Math.max(...lngs) + pad, Math.max(...lats) + pad]], {maxZoom: 15, duration: 3200});
@@ -1069,6 +1116,7 @@ function initMap() {
     renderMap();
     if (first) {
       first = false;
+      if (typeof fleet !== "undefined") fleet.init();
       const focus = focusCalls()[0];
       if (focus || reduceMotion) { if (focus) flyToFocus(focus.incident); else fitCity(0); }
       else {
@@ -1257,7 +1305,26 @@ function wire() {
   $("fit-city").addEventListener("click", () => map && fitCity());
   $("globe-view").addEventListener("click", () => map?.flyTo({center: [100.5, 13.7], zoom: 1.8, duration: reduceMotion ? 0 : 2600}));
   $("theme").addEventListener("click", () => applyTheme(state.theme === "light" ? "night" : "light"));
-  $("restart").addEventListener("click", () => location.reload());
+  $("restart").addEventListener("click", async () => {
+    if (MODE !== "live") return location.reload();
+    // Live: clear the server too, so the next caller starts a new incident (INC-1) instead of linking to the old one.
+    if (!confirm("Start a new run? This clears every call and incident on the naga server and on this dashboard.")) return;
+    try {
+      const res = await fetch(params.get("reset") || "/api/reset", {method: "POST"});
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    } catch {
+      alert("Could not reach the naga server, so nothing was cleared. Is it running?");
+      return;
+    }
+    location.reload();
+  });
+  for (const b of document.querySelectorAll("[data-mode]")) b.addEventListener("click", () => {
+    if (b.dataset.mode === MODE) return;
+    const next = new URLSearchParams(location.search);
+    if (b.dataset.mode === "replay") next.set("mode", "replay");
+    else { next.delete("mode"); next.delete("feed"); next.delete("speed"); }
+    location.search = next.toString();
+  });
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, textarea")) return;
     const calls = focusCalls();
@@ -1278,6 +1345,7 @@ function startClock() {
   const tickClock = () => {
     $("clock").textContent = clockFmt.format(now());
     for (const el of document.querySelectorAll("[data-live-since]")) el.textContent = fmtDur((now() - +el.dataset.liveSince) / 1000);
+    for (const el of document.querySelectorAll("[data-due]")) el.textContent = countdown(+el.dataset.due);
   };
   tickClock();
   setInterval(tickClock, 1000);
@@ -1288,11 +1356,18 @@ async function main() {
   wire();
   startClock();
   applyTheme(state.theme);
-  setFeed("replay");
+  for (const b of document.querySelectorAll("[data-mode]")) b.setAttribute("aria-pressed", String(b.dataset.mode === MODE));
+  const restart = $("restart");
+  restart.title = MODE === "live" ? "Start a new run: clear every call and incident" : "Restart the simulation";
+  restart.setAttribute("aria-label", restart.title);
+  setFeed(MODE === "replay" ? "replay" : "connecting");
   try {
+    // The scenario file also holds the map grid, so live mode loads it too, without playing any simulated call.
     const res = await fetch("scenario.json", {cache: "no-store"});
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    startReplay(await res.json());
+    const scenario = await res.json();
+    if (MODE === "replay") startReplay(scenario);
+    else { state.grid = scenario.grid; state.onDuty = []; }
   } catch {
     $("situation-body").innerHTML = '<p class="fine">The scenario could not load. Run scripts/build_command_scenario.py and serve the web folder over HTTP.</p>';
     return;

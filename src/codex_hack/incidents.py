@@ -33,6 +33,10 @@ class Report:
     reported_at: str
     connected: bool = True
     transcript: list[Line] = field(default_factory=list)
+    # What this caller said, kept even when a newer report replaces the incident summary.
+    caller_name: str | None = None
+    summary: str = ""
+    injuries: str = ""
 
 
 @dataclass
@@ -107,6 +111,13 @@ class IncidentStore:
         self._calls: dict[str, tuple[str, str | None]] = {}  # call_id -> (incident_id, agency or None for caller)
         self._counter = 0
 
+    def reset(self) -> None:
+        """Forget every incident and call, and number from INC-1 again (a new demo run)."""
+        self.incidents.clear()
+        self._pending.clear()
+        self._calls.clear()
+        self._counter = 0
+
     # Lookups
 
     def get(self, incident_id: str) -> Incident | None:
@@ -138,13 +149,32 @@ class IncidentStore:
         self._publish(incident)
         return incident
 
-    def _attach_report(self, incident: Incident, call_id: str) -> None:
-        report = Report(call_id=call_id, reported_at=now(), transcript=self._pending.pop(call_id, []))
+    def _attach_report(
+        self, incident: Incident, call_id: str, *, summary: str = "", injuries: str = "",
+        caller_name: str | None = None,
+    ) -> None:
+        report = Report(
+            call_id=call_id, reported_at=now(), transcript=self._pending.pop(call_id, []),
+            caller_name=caller_name or None, summary=summary, injuries=injuries,
+        )
         incident.reports.append(report)
         self._calls[call_id] = (incident.id, None)
 
+    @staticmethod
+    def _set_report_details(
+        report: Report, *, summary: str | None = None, injuries: str | None = None,
+        caller_name: str | None = None,
+    ) -> None:
+        if summary:
+            report.summary = summary
+        if injuries:
+            report.injuries = injuries
+        if caller_name:
+            report.caller_name = caller_name
+
     def create(
         self, *, call_id: str, type: str, location: str, summary: str, injuries: str,
+        caller_name: str | None = None,
     ) -> Incident:
         self._counter += 1
         ts = now()
@@ -153,7 +183,7 @@ class IncidentStore:
             injuries=injuries, created_at=ts, updated_at=ts,
         )
         self.incidents[incident.id] = incident
-        self._attach_report(incident, call_id)
+        self._attach_report(incident, call_id, summary=summary, injuries=injuries, caller_name=caller_name)
         return self._changed(incident)
 
     def update_details(
@@ -171,12 +201,29 @@ class IncidentStore:
 
     def link_report(
         self, incident_id: str, *, call_id: str, summary: str, injuries: str,
+        caller_name: str | None = None,
     ) -> Incident:
-        """Add a further report to an open incident. The location stays as first reported."""
+        """Add a further report to an open incident. The location stays as first reported.
+
+        The incident summary and injuries become the newest report's (design decision 4), and every
+        report keeps its own, so the briefing still has what earlier callers said."""
         incident = self.incidents[incident_id]
-        if not any(r.call_id == call_id for r in incident.reports):
-            self._attach_report(incident, call_id)
+        existing = next((r for r in incident.reports if r.call_id == call_id), None)
+        if existing:
+            self._set_report_details(existing, summary=summary, injuries=injuries, caller_name=caller_name)
+        else:
+            self._attach_report(incident, call_id, summary=summary, injuries=injuries, caller_name=caller_name)
         return self.update_details(incident_id, summary=summary, injuries=injuries)
+
+    def update_report(
+        self, call_id: str, *, summary: str | None = None, injuries: str | None = None,
+        caller_name: str | None = None,
+    ) -> Incident:
+        """The same caller reported again (to add their name or new facts). Only that caller's own report
+        changes here; the server decides separately what reaches the incident summary (update_details)."""
+        incident, report = self.report_for_call(call_id)
+        self._set_report_details(report, summary=summary, injuries=injuries, caller_name=caller_name)
+        return self._changed(incident)
 
     def append_line(self, call_id: str, role: str, text: str, item_id: str) -> None:
         found = self.incident_for_call(call_id)

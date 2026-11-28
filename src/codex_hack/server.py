@@ -6,9 +6,10 @@ import os
 import re
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from openai import AsyncOpenAI, OpenAIError
 from pydantic import BaseModel, ValidationError
@@ -34,12 +35,19 @@ class IncidentReport(BaseModel):
     location: str
     summary: str
     injuries: str = "unknown"
+    caller_name: str | None = None
     same_incident_id: str | None = None
 
 
 def _call_id(answer) -> str | None:
     location = answer.response.headers.get("location", "")
     return location.rstrip("/").rsplit("/", 1)[-1] or None
+
+
+def _header_safe(text: str) -> str:
+    """HTTP headers are Latin-1 only. Thai text is percent-encoded; web/voice.js decodes it.
+    Plain ASCII (the English greeting) is sent unchanged."""
+    return text if text.isascii() else quote(text, safe=" .,:;!?'\"()-")
 
 
 def whole_minutes(value) -> int | None:
@@ -133,10 +141,13 @@ def create_app(
         except ValidationError as exc:
             return {"error": f"Invalid arguments: {exc.errors()[0]['msg']}. Fix them and call again."}
         details = {"summary": report.summary, "injuries": report.injuries}
+        caller_name = (report.caller_name or "").strip()[:60] or None
 
         existing = store.report_for_call(call_id)
         if existing:
             incident = existing[0]
+            # The caller's own report always keeps what they said, and their name once they give it.
+            store.update_report(call_id, summary=report.summary, injuries=report.injuries, caller_name=caller_name)
             # Only the caller who created the incident can correct where it is.
             created_it = incident.reports[0].call_id == call_id
             new = report.location.strip()
@@ -163,7 +174,7 @@ def create_app(
         if target:
             if says_nobody(report.injuries) and not says_nobody(target.injuries):
                 details["injuries"] = target.injuries  # keep the person already reported in danger
-            incident = store.link_report(target.id, call_id=call_id, **details)
+            incident = store.link_report(target.id, call_id=call_id, caller_name=caller_name, **details)
             await tell_briefings(
                 incident,
                 f"New report from another caller: {report.summary} Hurt or trapped: {report.injuries}. "
@@ -181,7 +192,8 @@ def create_app(
                 "instruction": f"{instruction} Tell them to stay on the line. One or two short sentences. Do not repeat what they told you.",
             }
 
-        incident = store.create(call_id=call_id, type=report.incident_type, location=report.location, **details)
+        incident = store.create(call_id=call_id, type=report.incident_type, location=report.location,
+                              caller_name=caller_name, **details)
         # Every new incident goes to police first; only a responder brings in the rescue center.
         assignment, _ = dispatcher.dispatch(incident.id, FIRST_AGENCY)
         label = AGENCY_LABELS[FIRST_AGENCY]
@@ -299,7 +311,31 @@ def create_app(
     async def dashboard_page() -> FileResponse:
         return FileResponse(WEB_DIR / "dashboard.html")
 
+    @app.get("/command")
+    async def command_page() -> RedirectResponse:
+        # Police command dashboard (add-police-command-dashboard); its assets load relative to /web/command/.
+        return RedirectResponse("/web/command/index.html")
+
     app.mount("/web", StaticFiles(directory=WEB_DIR), name="web")
+
+    @app.post("/api/reset")
+    async def reset() -> dict:
+        # Restart the demo: the command dashboard's restart button clears every incident, call and ring.
+        # Calls still open are hung up first, so no agent carries the old run in its context: the next call
+        # starts with no open incidents and never hears "this was already reported".
+        open_calls = list(sessions)
+        for call_id in open_calls:
+            try:
+                await openai_client().realtime.calls.hangup(call_id)
+            except Exception:
+                logging.getLogger(__name__).warning("reset: could not hang up %s", call_id)
+        for task in list(tasks):
+            task.cancel()
+        sessions.clear()
+        dispatcher.reset()
+        store.reset()
+        broadcaster.publish_reset()
+        return {"reset": True, "hung_up": len(open_calls)}
 
     @app.get("/health")
     async def health() -> dict:
@@ -332,7 +368,7 @@ def create_app(
         ]
         try:
             answer = await openai_client().realtime.calls.create(
-                sdp=offer, session=agent.session_config(open_incidents)
+                sdp=offer, session=agent.session_config(open_incidents, lang=request.query_params.get("lang"))
             )
         except OpenAIError as exc:
             # Upstream messages can echo part of the key, so they stay in the server log.
@@ -345,7 +381,7 @@ def create_app(
             log.warning("no call id in the call setup response; incidents will not be reported")
         return Response(
             content=answer.text, media_type="application/sdp",
-            headers={"X-Opening-Instructions": agent.opening_instructions()},
+            headers={"X-Opening-Instructions": _header_safe(agent.opening_instructions(request.query_params.get("lang")))},
         )
 
     @app.post("/api/officer/call")
@@ -363,7 +399,7 @@ def create_app(
         current = store.get(incident)
         try:
             answer = await openai_client().realtime.calls.create(
-                sdp=offer, session=briefing_session_config(current, agency)
+                sdp=offer, session=briefing_session_config(current, agency, request.query_params.get("lang"))
             )
         except OpenAIError as exc:
             log.error("briefing call setup failed: %s", exc)

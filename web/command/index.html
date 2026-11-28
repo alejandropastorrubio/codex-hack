@@ -4,7 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>FloodLink Command</title>
+  <title>naga · Police command</title>
+  <link rel="icon" type="image/svg+xml" href="../img/brand/mark-naga-small.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="../img/brand/mark-naga-32.png">
+  <link rel="apple-touch-icon" href="../img/brand/mark-naga-180.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap">
@@ -18,6 +21,7 @@
   </script>
   <script defer src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
   <script defer src="command.js"></script>
+  <script defer src="fleet.js"></script>
 </head>
 <body>
   <svg width="0" height="0" class="sr-only" aria-hidden="true">
@@ -43,17 +47,20 @@
   <div id="margins" class="margins" aria-hidden="true"></div>
 
   <header class="float brand">
-    <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-      <rect x="1" y="1" width="30" height="30" rx="7" fill="var(--primary)"/>
-      <path d="M1 11h30M1 21h30M11 1v30M21 1v30" stroke="#fff" stroke-width=".8" opacity=".35"/>
-      <path d="M4 23.5c3.4-2.1 6.3-2.1 9.7 0s6.3 2.1 9.7 0 4.8-1.5 5.6-1" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-      <circle cx="21" cy="11" r="3.2" fill="#ff6b5e" stroke="#fff" stroke-width="1.2"/>
-    </svg>
-    <div>
-      <h1>FloodLink Command</h1>
-      <p>Bangkok police · Flood response</p>
+    <h1 class="brand-logo">
+      <img class="logo-light" src="../img/brand/logo-naga.svg" alt="naga">
+      <img class="logo-dark" src="../img/brand/logo-naga-white.svg" alt="naga">
+    </h1>
+    <div class="brand-text">
+      <p class="brand-title">Police command</p>
+      <p><span lang="th">นาค</span> · Bangkok floods</p>
     </div>
   </header>
+
+  <div class="float modes" role="group" aria-label="Data source">
+    <button type="button" class="mode-seg" data-mode="live" aria-pressed="true" title="Real calls from the naga server">Live demo</button>
+    <button type="button" class="mode-seg" data-mode="replay" aria-pressed="false" title="Simulated calls with recorded voices, to show the full app">Simulated data</button>
+  </div>
 
   <div class="float status">
     <span id="feed-status" class="feed" data-feed="replay"><span class="feed-dot" aria-hidden="true"></span><span id="feed-label">Replay</span></span>

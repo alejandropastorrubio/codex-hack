@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <title>Bangkok Emergency Line</title>
+<link rel="icon" type="image/svg+xml" href="/web/img/brand/mark-naga-small.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/web/img/brand/mark-naga-32.png">
+<link rel="apple-touch-icon" href="/web/img/brand/mark-naga-180.png">
 <style>
   /*
    * Citizen view: a phone call, drawn the way a phone's own call screen draws it.
@@ -279,7 +282,8 @@ function placeCall() {
   holdScreen(true);
   const lines = createTranscript(ui.transcript, { caller, agent: "Emergency Line" });
   call = startCall({
-    endpoint: "/api/call",
+    // ?lang=en|th|both on this page picks the agent language for this call (default: server setting).
+    endpoint: "/api/call" + (new URLSearchParams(location.search).get("lang") ? "?lang=" + encodeURIComponent(new URLSearchParams(location.search).get("lang")) : ""),
     audioEl: ui.audio,
     onMicReady: () => lines.clear(),
     onEvent: lines.handleEvent,
