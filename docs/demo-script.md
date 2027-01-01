@@ -26,7 +26,7 @@ Ryan (Microsoft `en-GB-RyanNeural`) is the English narrator for the [edited hack
 | Presenter | teammate | `/dashboard` on the projector |
 
 Before starting:
-- Put `RING_TIMEOUT_S=600` in `.env`, as the README says, so a ring never times out while we talk on stage. Then run the server: `uv run python -m codex_hack`.
+- Put `RING_TIMEOUT_S=600` in `.env`, as [running-the-demo.md](running-the-demo.md) says, so a ring never times out while we talk on stage. Then run the server: `uv run python -m codex_hack`.
 - Start the tunnel, and give the phones `https://<tunnel>/police` and `https://<tunnel>/rescue`.
 
 **The story in one line:** caller one reports the flood and police is rung. Police passes it to the rescue center for a boat. The rescue center accepts with "5 minutes". Caller two reports the same flood, is linked to it, and hears the rescue center is already on the way. Nobody is rung twice, and the dashboard shows every step.

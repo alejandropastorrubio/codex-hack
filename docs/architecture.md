@@ -45,6 +45,59 @@ sequenceDiagram
 
 The server never invents a unit, an arrival time or a status. They come only from a responder's spoken answer, through a tool call.
 
+## One incident, step by step
+
+The same flow with the words people say, from the first call to the second caller:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor C1 as Caller 1
+    actor C2 as Caller 2
+    participant AI as AI agents (OpenAI Realtime)
+    participant S as Server
+    actor P as Police 191
+    actor R as Rescue center 199
+    participant D as Dashboard
+
+    C1->>AI: "Asok junction is flooded, an elderly woman is stuck in her car"
+    AI->>S: report_incident(flood, Asok junction)
+    S-->>D: INC-1 created
+    S-->>P: ring (every incident goes to police first)
+    P->>AI: answers: briefed by voice from the caller's words
+    AI->>P: "Someone is trapped. Do you take it, or shall I pass it to the rescue center?"
+    P->>AI: "Pass it to the rescue center, they need a boat"
+    AI->>S: request_agency(rescue, "boat", hand_over)
+    S-->>R: ring, "passed on by Somchai of Police"
+    R->>AI: answers: "Accept, 5 minutes"
+    AI->>S: record_response(accept, 5)
+    S-->>D: Rescue center: accepted, Niran, 5 min
+    S->>AI: update for the caller still on the line
+    AI->>C1: "The rescue center accepted, about 5 minutes away"
+    C2->>AI: "The water is rising at Asok junction"
+    AI->>S: report_incident(same_incident_id = INC-1)
+    S-->>D: INC-1: 2 reports, nobody rung again
+    AI->>C2: "Already reported. The rescue center is on the way, about 3 minutes"
+```
+
+## Status of an assignment
+
+```mermaid
+stateDiagram-v2
+    [*] --> ringing: agency dispatched, someone on duty
+    [*] --> no_unit: nobody on duty
+    ringing --> in_briefing: a responder answers
+    ringing --> unanswered: no answer within RING_TIMEOUT_S
+    in_briefing --> accepted: "accept, N minutes"
+    in_briefing --> declined: "decline, reason"
+    in_briefing --> handed_over: "pass it to the rescue center"
+    accepted --> [*]
+    declined --> [*]
+    handed_over --> [*]
+```
+
+Accepted is not arrived, and arrived is not rescued: the system never shows "rescued", and nothing is re-dispatched automatically.
+
 ## Module map
 
 | Module | Role |
@@ -77,7 +130,7 @@ Event payloads are specified in `openspec/changes/add-officer-dispatch/design.md
 
 ## Configuration
 
-`.env` holds `OPENAI_API_KEY` and, optionally, `REALTIME_MODEL` (default `gpt-realtime-2.1`), `TRANSCRIBE_MODEL` (default `gpt-live-transcribe`), `RING_TIMEOUT_S` (default 90) and `PORT` (default 8000). Phones need HTTPS for the microphone. Expose the laptop with a cloudflared quick tunnel, as described in the README.
+`.env` holds `OPENAI_API_KEY` and, optionally, `REALTIME_MODEL` (default `gpt-realtime-2.1`), `TRANSCRIBE_MODEL` (default `gpt-live-transcribe`), `RING_TIMEOUT_S` (default 90) and `PORT` (default 8000). Phones need HTTPS for the microphone. Expose the laptop with a cloudflared quick tunnel, as described in [running-the-demo.md](running-the-demo.md).
 
 ## Tests
 
